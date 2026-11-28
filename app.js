@@ -3130,7 +3130,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           const o = el.querySelector('.ck-open'), i = +el.dataset.ckI;
           if (!o.hidden) { o.hidden = true; o.innerHTML = ''; el.classList.remove('open'); return; }
           const k = checkins[i];
-          o.appendChild(checkinCard(k, asCoach, { prev: checkins.slice(i + 1).find(x => x.weight), photos: photos.filter(p => p.checkin_id === k.id) }));
+          o.appendChild(checkinCard(k, asCoach, { prev: checkins.slice(i + 1).find(x => x.weight), photos: photos.filter(p => p.checkin_id === k.id), canEdit: !asCoach && !preview && i === 0 }));
           o.hidden = false; el.classList.add('open');
         };
       });
@@ -3608,7 +3608,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     draw();
   }
 
-  function checkinCard(k, asCoach, { who, prev, photos } = {}) {
+  function checkinCard(k, asCoach, { who, prev, photos, canEdit } = {}) {
     const el = document.createElement('article'); el.className = 'checkin' + (asCoach && !k.coach_seen ? ' unseen' : '');
     const meas = [['Cintura', k.waist], ['Cadera', k.hip], ['Pecho', k.chest], ['Brazo', k.arm], ['Muslo', k.thigh], ['Gemelo', k.calf], ['Cuello', k.neck], ['Hombros', k.shoulders], ['% grasa', k.body_fat]].filter(m => m[1]);
     const old = [['Energía', k.energy], ['Sueño', k.sleep], ['Adherencia', k.adherence]].filter(m => m[1]);
@@ -3630,6 +3630,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <div class="ck-pics" data-photos hidden></div>
       ${window.JMAnalysis && (asCoach || canSee(who || S.client, 'mejoras')) ? `<button type="button" class="btn small an-btn" data-analyze>${asCoach ? '📊 Análisis de la semana' : '💪 Mis mejoras de la semana'}</button>` : ''}
       ${k.coach_reply ? `<p class="reply"><b>Respuesta:</b> ${nl2br(k.coach_reply)}</p>` : ''}
+      ${!asCoach && canEdit && k.source !== 'harbiz' ? `<button type="button" class="btn small ghost" data-editck>✏️ Editar mi último check-in <small class="muted">(¿falta la foto?)</small></button>` : ''}
       ${asCoach ? `<form class="row gap" data-reply><input name="r" placeholder="${k.coach_reply ? 'Cambiar respuesta…' : 'Responder al check-in…'}"><button class="btn small">${k.coach_seen ? 'Responder' : 'Revisado'}</button></form>` : ''}`;
     const anb = el.querySelector('[data-analyze]'); if (anb) anb.onclick = () => openAnalysis(k, asCoach, who || (asCoach ? null : S.client));
     // fotos: las de cada postura y, si es antiguo, la única foto que tenía
@@ -3655,6 +3656,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       el._paths = pics.map(p => p.path);
     };
     if (photos) showPhotos(photos); else DB.list('checkin_photos', { eq: { checkin_id: k.id } }).then(showPhotos).catch(() => showPhotos([]));
+    const ed = el.querySelector('[data-editck]');
+    if (ed) ed.onclick = async () => {
+      let list = photos; if (!list) { try { list = await DB.list('checkin_photos', { eq: { checkin_id: k.id } }); } catch (e) { list = []; } }
+      checkinForm(S.client, { edit: { k, photos: list } });
+    };
     const rf = el.querySelector('[data-reply]');
     if (rf) rf.onsubmit = async e => { e.preventDefault(); const v = rf.r.value.trim(); const patch = { coach_seen: true }; if (v) patch.coach_reply = v; await safe(() => DB.update('checkins', k.id, patch), 'Check-in revisado'); render(); };
     const pk = el.querySelector('[data-painok]');
@@ -5569,15 +5575,17 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       </fieldset>`
     };
     const body = ckOrder(cfg).map(k => (k.startsWith('x:') ? (q => (q ? xq(q) : ''))(extras.find(q => q.id === k.slice(2))) : PART[k] ? PART[k]() : '')).join('\n');
-    const f = modal('Valoración semanal', `
+    const ED = opts.edit || null, EK = ED && ED.k;
+    const f = modal(ED ? 'Editar mi último check-in' : 'Valoración semanal', `
+      ${ED ? '<p class="note small">Puedes corregir tus respuestas y añadir o cambiar las fotos. Lo que no toques se queda igual.</p>' : ''}
       ${opts.preview ? '<p class="note small">👁 Vista previa: así lo verán tus clientes. No se envía nada.</p>' : ''}
       <p class="muted small">${esc(cfg.intro || CK_INTRO)}</p>
       <div class="form-grid">
-        <label>Fecha<input name="date" type="date" value="${today()}" required></label>
+        <label>Fecha<input name="date" type="date" value="${ED ? esc(String(EK.date).slice(0, 10)) : today()}" required ${ED ? 'readonly' : ''}></label>
         <label>${lab('weight')}<input name="weight" type="number" step="0.05" inputmode="decimal" required><small class="muted">${hint('weight', CK_W_HINT)}</small></label>
       </div>
       ${body}`, {
-      submitLabel: 'Enviar check-in',
+      submitLabel: ED ? 'Guardar cambios' : 'Enviar check-in',
       onSubmit: async (form, fd) => {
         const d = { client_id: c.id, date: fd.get('date') || today() };
         const n = k => num(String(fd.get(k) || '').replace(',', '.'));
@@ -5588,6 +5596,27 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         const xa = extras.map(q => ({ id: q.id, label: q.label, type: q.type || 'text', value: String(fd.get('x_' + q.id) || '').trim() })).filter(x => x.value !== '');
         if (opts.preview) { toast('Vista previa: no se ha enviado nada'); return; }
         if (xa.length) d.extra = xa;
+        if (ED) {
+          // edición: lo que se deja en blanco se borra; la fecha y el periodo no cambian
+          const patch = Object.assign({}, d); delete patch.client_id; delete patch.date;
+          ['weight', 'waist', 'hip', 'chest', 'arm', 'thigh', 'calf', 'neck', 'shoulders', 'body_fat', 'steps', 'sleep_h', ...Object.keys(CK_SCALES), ...Object.keys(CK_TEXTS)].forEach(key => { if (patch[key] === undefined && on(['waist', 'hip', 'chest', 'arm', 'thigh', 'calf', 'neck', 'shoulders', 'body_fat'].includes(key) ? 'medidas' : key) && key in EK) patch[key] = null; });
+          const fl = CK_POSES.map(([p]) => [p, form['ph_' + p] && form['ph_' + p].files[0]]).filter(x => x[1]);
+          [...(form.ph_extra ? form.ph_extra.files : [])].slice(0, 6).forEach(file => fl.push(['extra', file]));
+          try { await safe(async () => {
+            try { await DB.update('checkins', EK.id, patch); }
+            catch (er) { if (!patch.extra || !/extra/i.test(String(er && er.message))) throw er; delete patch.extra; await DB.update('checkins', EK.id, patch); }
+            const have = ED.photos.filter(p => !p.archived_at), used = new Set(ED.photos.map(p => p.pose)), added = [];
+            for (const [pose0, file] of fl) {
+              const path = await DB.uploadPhoto(c.id, await shrink(file)), old = ED.photos.find(p => p.pose === pose0);
+              if (old && pose0 !== 'extra') { await DB.update('checkin_photos', old.id, { path, archived_at: null, drive_file_id: null }); if (old.path) DB.removePhotos([old.path]).catch(() => {}); old.path = path; continue; }
+              let pose = pose0; if (pose0 === 'extra') { let n = 1; while (used.has('extra' + n)) n++; pose = 'extra' + n; used.add(pose); }
+              added.push({ checkin_id: EK.id, client_id: c.id, pose, path });
+            }
+            if (added.length) await DB.insert('checkin_photos', added);
+            if (fl.length && !EK.photo_path && !have.length) await DB.update('checkins', EK.id, { photo_path: (added[0] || ED.photos[0] || {}).path });
+          }, 'Check-in actualizado ✓'); } catch (e) { return false; }
+          S.triCache = null; render(); return;
+        }
         const files = CK_POSES.map(([p]) => [p, form['ph_' + p] && form['ph_' + p].files[0]]).filter(x => x[1]);
         [...(form.ph_extra ? form.ph_extra.files : [])].slice(0, 6).forEach((file, i) => files.push(['extra' + (i + 1), file]));
         try { await safe(async () => {
@@ -5610,6 +5639,21 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         render();
       }
     });
+    if (ED) {
+      const val = (name, v) => { if (v == null || v === '') return; const els = f.querySelectorAll(`[name="${name}"]`);
+        els.forEach(el => { if (el.type === 'radio') el.checked = String(el.value) === String(v); else el.value = v; }); };
+      Object.keys(EK).forEach(key => { if (key !== 'date') val(key, EK[key]); });
+      (Array.isArray(EK.extra) ? EK.extra : []).forEach(x => val('x_' + x.id, x.value));
+      f.querySelectorAll('details').forEach(dt => { if (dt.querySelector('input[type=number]') && [...dt.querySelectorAll('input')].some(i => i.value)) dt.open = true; });
+      // fotos que ya tiene: se ven en su hueco; si eliges otra, la sustituye
+      const mine = ED.photos.filter(p => p.path && !p.archived_at);
+      if (!mine.length && EK.photo_path) mine.push({ pose: 'front', path: EK.photo_path });
+      mine.forEach(p => { const lb = f.querySelector(`.ck-ph[data-pose="${p.pose}"]`); if (!lb) return;
+        phUrl(p.path).then(u => { if (u && !lb.classList.contains('has')) { lb.querySelector('.ck-prev').innerHTML = `<img alt="" src="${esc(u)}">`; lb.classList.add('has'); } }); });
+      const ex = ED.photos.filter(p => /^extra/.test(p.pose)).length;
+      if (ex) { const b = f.querySelector('[data-extra]'); if (b) b.textContent = `Más fotos (${ex} ya subidas)`; }
+      if (!mine.length) { const lg = f.querySelector('.ck-photos legend'); if (lg) lg.insertAdjacentHTML('afterend', '<p class="small" style="grid-column:1/-1;margin:0 0 6px;color:var(--accent)">Este check-in no tiene fotos: súbelas aquí 👇</p>'); }
+    }
     f.querySelectorAll('.ck-ph input').forEach(inp => inp.onchange = () => {
       const lab = inp.closest('.ck-ph'), fl = [...inp.files];
       if (inp.name === 'ph_extra') { lab.querySelector('[data-extra]').textContent = fl.length ? `${Math.min(6, fl.length)} foto${fl.length > 1 ? 's' : ''} más` : 'Más fotos'; }
