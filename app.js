@@ -4072,6 +4072,37 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     draw();
   }
 
+  // Entreno de la semana del check-in: qué ha mejorado y qué ha empeorado (1RM estimado frente al mejor de las 4 semanas
+  // anteriores; mismas reglas que el análisis semanal) + cumplimiento, esfuerzo y fatiga frente a lo pautado
+  async function weekTrainPanel(c, k) {
+    const cid = c.id, end = String(k.date).slice(0, 10), f = n => String(n).replace('.', ',');
+    const [logs, sessions, checkins, weeks] = await Promise.all([clientLogs(cid), clientSessions(cid), DB.list('checkins', { eq: { client_id: cid }, order: ['date', 'desc'], limit: 40 }).catch(() => []), DB.list('program_weeks', { eq: { client_id: cid } }).catch(() => [])]);
+    const wk = (weeks || []).find(w => w.start_date <= end && addDays(w.start_date, 6) >= end);
+    const rts = await DB.list('routines', { eq: { client_id: cid } }).catch(() => []);
+    const ids = rts.filter(r => (wk ? r.program_week_id === wk.id : !r.program_week_id)).map(r => r.id);
+    const items = ids.length ? await DB.list('routine_items', { in: { routine_id: ids } }).catch(() => []) : [];
+    const a = JMAnalysis.run({ client: c, checkin: k, checkins, sessions, logs, items });
+    const row = p => `<li><span class="grow">${esc(p.ex)}<small>1RM est. ${f(p.now)} kg${p.before != null ? ` · antes ${f(p.before)}` : ''}</small></span><span class="an-st ${p.status === 'mejora' ? 'up' : p.status === 'baja' ? 'down' : 'stall'}">${p.status === 'mejora' ? '▲ +' + f(p.delta) + ' %' : p.status === 'baja' ? '▼ ' + f(p.delta) + ' %' : '⏸ estancado'}</span></li>`;
+    const up = a.perf.filter(p => p.status === 'mejora'), down = a.perf.filter(p => p.status === 'baja'), stall = a.perf.filter(p => p.status === 'estancado');
+    // otras señales de entreno que han ido a peor
+    const bad = [];
+    if (a.adh.pct != null && a.adh.pct < 70) bad.push(`Cumplimiento bajo: ${a.adh.pct} % de las series pautadas (${a.adh.sets}${a.adh.setsPlanned ? '/' + a.adh.setsPlanned : ''})`);
+    if (a.effort.state === 'al_limite') bad.push(`Entrena más al límite de lo pautado (RIR real ${f(a.effort.real)} frente a ${f(a.effort.plan)})`);
+    if (a.effort.fails >= 3) bad.push(`${a.effort.fails} series al fallo`);
+    if (a.fatigue.zone === 'red') bad.push(`Fatiga alta (${a.fatigue.score}/100)${a.fatigue.signals.length ? ': ' + a.fatigue.signals.slice(0, 2).join(', ') : ''}`);
+    else if (a.fatigue.zone === 'amber' && a.fatigue.z != null && a.fatigue.z <= -1) bad.push(`Bienestar por debajo de lo normal (z ${f(a.fatigue.z)})`);
+    const good = [];
+    if (a.effort.state === 'sobrado') good.push(`Le sobran repeticiones (RIR real ${f(a.effort.real)} frente a ${f(a.effort.plan)}): margen para subir carga`);
+    if (a.adh.pct != null && a.adh.pct >= 90) good.push(`Cumplimiento ${a.adh.pct} % de las series pautadas`);
+    if (!a.perf.length && !a.adh.sessions) return `<h3>📈 Entreno de la semana</h3><p class="empty">No hay entrenos registrados en los 7 días hasta ${esc(fmtDate(end, { day: 'numeric', month: 'short' }))}.</p>`;
+    return `<h3>📈 Entreno de la semana <small class="muted">${esc(a.week.start.split('-').reverse().slice(0, 2).join('/'))} – ${esc(a.week.end.split('-').reverse().slice(0, 2).join('/'))}</small></h3>
+      <h4 class="an-good">💪 Ha mejorado</h4>
+      ${up.length || good.length ? `<ul class="list">${up.map(row).join('')}${good.map(t => `<li><span class="grow">${esc(t)}</span></li>`).join('')}</ul>` : '<p class="muted small">Ninguna marca superada esta semana.</p>'}
+      <h4 class="an-watch">👀 Ha empeorado o hay que vigilar</h4>
+      ${down.length || stall.length || bad.length ? `<ul class="list">${down.map(row).join('')}${stall.map(row).join('')}${bad.map(t => `<li><span class="grow">${esc(t)}</span></li>`).join('')}</ul>` : '<p class="muted small">Nada que haya ido a peor. 👌</p>'}
+      <p class="muted small">1RM estimado frente a su mejor marca de las 4 semanas anteriores (cambio real: +2,5 % / −3 %). Estancado = 3 semanas sin superarse.</p>`;
+  }
+
   // ---------- Centro de revisión: el check-in, sus datos y los ajustes (nutrición, ejercicios, notas) en una sola pantalla
   async function reviewCenter(id) {
     shell(COACH_NAV, 'revisiones', loading(), { title: 'Revisión', back: 'revisiones' });
@@ -4108,6 +4139,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       </div>
       <div class="rc-grid"><div class="rc-main" data-main></div><aside class="rc-side">
         <section class="card rc-panel" data-nut><h3>🍽️ Nutrición</h3></section>
+        ${nOnly ? '' : '<section class="card rc-panel" data-wk><h3>📈 Entreno de la semana</h3><p class="muted small">Calculando…</p></section>'}
         ${nOnly ? '' : '<section class="card rc-panel" data-ex><h3>🏋️ Ejercicios de esta semana</h3></section>'}
         <section class="card rc-panel" data-notes><h3>📝 Notas de la revisión <small class="muted">solo tú</small></h3></section>
       </aside></div>`;
@@ -4118,6 +4150,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (hist.length > 1) main.insertAdjacentHTML('beforeend', `<section class="card"><h3>Revisiones anteriores</h3><ul class="list rv-mini">${hist.filter(x => x.id !== k.id).slice(0, 6).map(x => `<li><a href="#/revision/${x.id}"><span class="grow">${esc(cap1(fmtDate(x.date, { day: 'numeric', month: 'short' })))}${x.weight ? ' · ' + fmtKg(x.weight) + ' kg' : ''}<small>${[x.train_adh != null ? 'Ent ' + x.train_adh : '', x.diet_adh != null ? 'Nut ' + x.diet_adh : '', x.fatigue != null ? 'Fat ' + x.fatigue : ''].filter(Boolean).join(' · ')}</small></span>${painTxt(x) ? '⚠️' : ''}${ic('next')}</a></li>`).join('')}</ul></section>`);
 
     // Nutrición: subir o bajar calorías y ajustar macros sin salir
+    const wkBox = box.querySelector('[data-wk]');
+    if (wkBox) weekTrainPanel(c, k).then(h => { wkBox.innerHTML = h; }).catch(() => { wkBox.innerHTML = '<h3>📈 Entreno de la semana</h3><p class="muted small">No se pudo calcular ahora.</p>'; });
     const nut = box.querySelector('[data-nut]'), p0 = plan || {};
     const drawNut = pl => {
       const mk = (pl.protein || 0) * 4 + (pl.carbs || 0) * 4 + (pl.fat || 0) * 9;
