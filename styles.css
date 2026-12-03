@@ -2399,3 +2399,12 @@ body[data-role=client] .content { overscroll-behavior-y: contain; }
   body[data-role=client] .tabbar a.on { background: var(--accent); color: #fff; font-weight: 700; }
   body[data-role=client] .tabbar a.on .ic { color: #fff; }
 }
+
+/* Inicio del cliente: separación uniforme entre bloques y anillos con el número dentro */
+.c-home.h2 { display: flex; flex-direction: column; gap: 14px; }
+.c-home.h2 > * { margin-top: 0; margin-bottom: 0; }
+.c-home.h2 > .fh-hero, .c-home.h2 > .fh-rings, .c-home.h2 > .fh-regs { margin: 0; }
+.fh-ring .rg b { font-size: 26px; letter-spacing: -.01em; white-space: nowrap; }
+.fh-ring .rg small { font-size: 11px; white-space: nowrap; }
+.fh-ring > span { text-align: center; line-height: 1.2; }
+.fh-regs h3 { margin: 0 0 10px; }
