@@ -4585,11 +4585,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   // Se guarda en public_texts.client_layout = { página: { order: [...], hidden: [...] } }. La edita el entrenador desde
   // «Vista como cliente» (ruedita → Ajustes). Cada apartado de cada página lleva data-po="<clave>".
   const LAYOUT_PAGES = {
-    inicio: { label: 'Inicio', parts: [['coach', 'Tu entrenador'], ['logros', 'Tu progreso (adherencia y mejoras)'], ['cal', 'Calendario'], ['avisos', 'Avisos e instalar la app'], ['registro', 'Registro de hoy'], ['dieta', 'Dieta'], ['objetivo', 'Mi objetivo'], ['novedades', 'Píldoras y novedades'], ['ventajas', 'Ventajas (descuentos)'], ['referidos', 'Invita a un amigo']] },
+    inicio: { label: 'Inicio', parts: [['coach', 'Tu entrenador'], ['logros', 'Tu progreso (adherencia y mejoras)'], ['cal', 'Calendario'], ['avisos', 'Avisos e instalar la app'], ['registro', 'Registro de hoy'], ['dieta', 'Dieta'], ['objetivo', 'Mi objetivo'], ['novedades', 'Píldoras y novedades'], ['ventajas', 'Ventajas (descuentos)']] },
     rutina: { label: 'Rutina', parts: [['semana', 'Esta semana'], ['dia', 'Entreno del día'], ['rutinas', 'Mis rutinas'], ['proximos', 'Próximos días'], ['libre', 'Mis rutinas (modo libre)']] },
     dieta: { label: 'Dieta', parts: [['macros', 'Kcal y macros'], ['comidas', 'Mis comidas'], ['notas', 'Recomendaciones']] },
     progreso: { label: 'Progreso', parts: null },
-    perfil: { label: 'Perfil', parts: [['yo', 'Mi foto y nombre'], ['datos', 'Mis datos (edad, sexo, altura, peso)'], ['notif', 'Notificaciones'], ['tema', 'Apariencia'], ['instalar', 'Instalar la app'], ['acciones', 'Privacidad, bienvenida y salir']] }
+    perfil: { label: 'Perfil', parts: [['yo', 'Mi foto y nombre'], ['datos', 'Mis datos (edad, sexo, altura, peso)'], ['notif', 'Notificaciones'], ['tema', 'Apariencia'], ['instalar', 'Instalar la app'], ['referidos', 'Invita a un amigo'], ['acciones', 'Privacidad, bienvenida y salir']] }
   };
   const lyParts = pg => (pg === 'progreso' ? PROG_PARTS : LAYOUT_PAGES[pg].parts);
   async function clientLayout(force) {
@@ -4603,7 +4603,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   const pageOrder = (pg, L) => {
     const ks = lyParts(pg).map(x => x[0]), o = ((L[pg] || {}).order || []).filter(k => ks.includes(k));
     ks.forEach((k, j) => { if (o.includes(k)) return; const prev = ks.slice(0, j).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); });
-    if (pg === 'inicio' && o.includes('referidos')) { o.splice(o.indexOf('referidos'), 1); o.push('referidos'); }
+    if ((pg === 'inicio' || pg === 'perfil') && o.includes('referidos')) { o.splice(o.indexOf('referidos'), 1); o.push('referidos'); }
     return o;
   };
   async function saveLayout(L) {
@@ -5246,6 +5246,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${HEALTH_ON ? '<section class="card hs-card" data-po="salud" data-salud></section>' : ''}
       <section class="card" data-po="tema"><h3>Apariencia</h3><div class="theme-set">${THEMES.map(([k, l]) => `<button type="button" class="btn ${getTheme() === k ? 'on' : ''}" data-th="${k}">${l}</button>`).join('')}</div></section>
       <div data-po="instalar">${installCardHtml()}</div>
+      ${window.JMRefer && 'referred_by' in c && canSee(c, 'referidos') ? `<div data-po="referidos">${JMRefer.card(c)}</div>` : ''}
       <section class="card prof-acts" data-po="acciones">
         <button type="button" class="btn ghost block" data-priv>${ic('shield')} Privacidad y mis datos</button>
         <button type="button" class="btn ghost block" data-ob>${ic('play')} Ver la bienvenida otra vez</button>
@@ -5257,6 +5258,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     pushSettings(box.querySelector('[data-pushset]'));
     if (HEALTH_ON) healthCard(box.querySelector('[data-salud]')).catch(er => console.warn('salud', er));
     wireInstall(box);
+    { const rb = box.querySelector('[data-refopen]'); if (rb) rb.onclick = () => JMRefer.open(c).catch(er => toast(er.message, 'err')); }
     box.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { setTheme(b.dataset.th); box.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === b)); });
     box.querySelector('[data-priv]').onclick = () => privacyModal();
     { const bb = box.querySelector('[data-bsbox]'), wireB = lw => { bb.innerHTML = basicsCard(S.client, lw); bb.querySelector('[data-basics]').onclick = () => basicsForm(S.client, { onDone: () => lastWeight(S.client.id).then(wireB) }); };
