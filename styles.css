@@ -2377,3 +2377,11 @@ body.simple nav.bottom a, body.simple .tabbar a { font-size: 14px; }
 :root:not([data-theme="dark"]) .chip.on { background: #17171a; color: #fff; border-color: #17171a; }
 :root:not([data-theme="dark"]) .chip.on .n, :root:not([data-theme="dark"]) .chip.on small { color: rgba(255, 255, 255, .7); }
 :root:not([data-theme="dark"]) .act-i.new a { background: var(--card2); }
+
+/* Cliente en móvil: nombres largos y tarjetas siempre dentro de la pantalla */
+.fh-hero h2, .sm-big h2 { font-size: clamp(30px, 11vw, 44px); overflow-wrap: anywhere; }
+.sm-big h2 { font-size: clamp(32px, 12vw, 46px); }
+.fh-rings > * { min-width: 0; }
+html, body { overflow-x: clip; }
+.tabbar, .tabbar a { touch-action: manipulation; }
+body[data-role=client] .content { overscroll-behavior-y: contain; }
