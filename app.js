@@ -5387,13 +5387,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         : `<section class="hero-ink day-off other"><div class="hx-top"><small>${esc(label)}</small></div><h2>Descanso</h2><p>Ese día no tienes entreno asignado.</p></section>`;
       const m = (dm || []).find(x => x.date === ds) || {}, wts = (dm || []).filter(x => x.weight != null);
       const avgW = wts.length ? wts.reduce((a, x) => a + Number(x.weight), 0) / wts.length : null;
-      dayBox.innerHTML = `${dm && ds <= t0 ? `<section class="card dm-card"><h3>Registro ${isToday ? 'de hoy' : 'del ' + DIAS[n].toLowerCase() + ' ' + (+ds.slice(8))}${m.date ? ' <span class="pill green">guardado</span>' : ''}</h3>
-          <form class="dm-form" data-dm><label>Peso<span class="u-in"><input name="weight" type="number" step="0.05" min="20" max="350" inputmode="decimal" value="${m.weight ?? ''}" placeholder="–"><i>kg</i></span></label>
-            <label>Pasos<input name="steps" type="number" min="0" max="100000" step="1" inputmode="numeric" value="${m.steps ?? ''}" placeholder="–"></label>
-            <label>Sueño<span class="u-in"><input name="sleep_h" type="number" step="0.5" min="0" max="24" inputmode="decimal" value="${m.sleep_h ?? ''}" placeholder="–"><i>h</i></span></label>
-            <button class="btn small primary">${m.date ? 'Actualizar' : 'Guardar'}</button></form>
-          <p class="muted small">${avgW != null ? `Media de la semana: <b>${fmtKg(avgW)} kg</b> (${wts.length} día${wts.length === 1 ? '' : 's'}).` : 'Pésate en ayunas, nada más levantarte: lo que cuenta es la media semanal.'}</p></section>` : ''}
-        ${rs.length ? rs.map(heroD).join('') : evs.some(e => e.kind !== 'note') ? '' : rest}
+      dayBox.innerHTML = `${rs.length ? rs.map(heroD).join('') : evs.some(e => e.kind !== 'note') ? '' : rest}
         ${evs.length ? `<section class="card"><h3>${isToday ? (rs.length ? 'Hoy también' : 'Hoy') : 'Ese día'}</h3><ul class="evlist">${evs.map(e => evRow(e, true)).join('')}</ul></section>` : ''}`;
       wire(dayBox);
       const fm = dayBox.querySelector('[data-dm]');
