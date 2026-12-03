@@ -4853,7 +4853,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <ul>${trItems.slice(0, 5).map((i, n) => `<li><i>${n + 1}</i><span>${esc(i.exercise_name)}</span></li>`).join('')}${trItems.length > 5 ? `<li><i>+</i><span>${trItems.length - 5} más</span></li>` : ''}</ul>
         <a class="go" href="#/entreno/${esc(trToday[0].id)}">${ic('play')} Empezar entreno</a></section>`
       : trDone ? '<section class="fh-hero done"><div class="k">Hoy</div><h2>¡Entreno hecho!</h2></section>'
-      : '<section class="fh-hero rest"><div class="k">Hoy</div><h2>Descanso</h2><p class="muted small" style="margin:0">Hoy no te toca entrenar. Recupera, come bien y duerme.</p></section>';
+      : '<section class="fh-hero off"><div class="k">Hoy</div><h2>Descanso</h2><p class="muted small" style="margin:0">Hoy no te toca entrenar. Recupera, come bien y duerme.</p></section>';
     // cumplimiento del mes: entrenos hechos / pautados desde el día 1 hasta hoy
     const m1 = t0.slice(0, 8) + '01'; let moPl = 0; for (let ds = m1; ds <= t0; ds = addDays(ds, 1)) moPl += plannedOn(ds).length;
     const moDn = done.filter(s => String(s.started_at).slice(0, 10) >= m1).length, moPct = moPl ? Math.min(100, Math.round(moDn / moPl * 100)) : null;
@@ -4927,7 +4927,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const big = pending ? `<a class="sm-big" href="#/entreno/${esc(pending.routine_id)}"><span class="k">Entreno a medias</span><h2>${esc(pending.routine_name)}</h2><span class="go">${ic('play')} Continuar</span></a>`
       : left[0] ? `<a class="sm-big" href="#/entreno/${esc(left[0].id)}"><span class="k">Hoy te toca</span><h2>${esc(left[0].name)}</h2><span class="go">${ic('play')} Empezar</span></a>`
       : doneToday.length ? '<div class="sm-big done"><span class="k">Hoy</span><h2>¡Entreno hecho! 💪</h2><span>Ya puedes descansar.</span></div>'
-      : `<div class="sm-big rest"><span class="k">Hoy</span><h2>Descanso</h2><span class="muted">${nextDay ? 'Tu próximo entreno: ' + esc(nextDay) + '.' : 'Hoy no te toca entrenar.'}</span></div>`;
+      : `<div class="sm-big off"><span class="k">Hoy</span><h2>Descanso</h2><span class="muted">${nextDay ? 'Tu próximo entreno: ' + esc(nextDay) + '.' : 'Hoy no te toca entrenar.'}</span></div>`;
     const dm = ((await DB.list('daily_metrics', { eq: { client_id: c.id, date: t0 } }).catch(() => [])) || [])[0] || {};
     $app.querySelector('.content').innerHTML = `<div class="sm-home">
       ${big}
