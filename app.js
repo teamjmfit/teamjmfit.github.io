@@ -4854,50 +4854,47 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <a class="go" href="#/entreno/${esc(trToday[0].id)}">${ic('play')} Empezar entreno</a></section>`
       : trDone ? '<section class="fh-hero done"><div class="k">Hoy</div><h2>¡Entreno hecho!</h2></section>'
       : '<section class="fh-hero rest"><div class="k">Hoy</div><h2>Descanso</h2><p class="muted small" style="margin:0">Hoy no te toca entrenar. Recupera, come bien y duerme.</p></section>';
-    const rings = `<div class="fh-rings"><a class="fh-ring" href="#/rutina"><div class="rg"><svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(Math.min(1, wkDn / wkTot) * CR).toFixed(1)} ${CR.toFixed(1)}"/></svg><div><span><b>${wkDn}/${wkTot}</b><small>entrenos</small></span></div></div><span>Esta semana</span></a>
-      <button type="button" class="fh-ring" data-focusw style="border:0;font:inherit"><div class="rg"><svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="${m.weight != null ? 'var(--green)' : 'var(--line)'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${m.weight != null ? CR.toFixed(1) : 0} ${CR.toFixed(1)}"/></svg><div><span><b>${m.weight != null ? esc(fmtKg(m.weight)) : '+'}</b><small>${m.weight != null ? 'kg hoy' : 'peso'}</small></span></div></div><span>Registro de hoy</span></button></div>`;
+    // cumplimiento del mes: entrenos hechos / pautados desde el día 1 hasta hoy
+    const m1 = t0.slice(0, 8) + '01'; let moPl = 0; for (let ds = m1; ds <= t0; ds = addDays(ds, 1)) moPl += plannedOn(ds).length;
+    const moDn = done.filter(s => String(s.started_at).slice(0, 10) >= m1).length, moPct = moPl ? Math.min(100, Math.round(moDn / moPl * 100)) : null;
+    const ringSvg = frac => `<svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="#ececef" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(Math.max(0, Math.min(1, frac)) * CR).toFixed(1)} ${CR.toFixed(1)}"/></svg>`;
+    const rings = `<div class="fh-rings"><a class="fh-ring" href="#/rutina"><div class="rg">${ringSvg(wkDn / wkTot)}<div><span><b>${wkDn}/${wkTot}</b><small>entrenos</small></span></div></div><span>Esta semana</span></a>
+      <a class="fh-ring" href="#/progreso"><div class="rg">${ringSvg(moPct == null ? 0 : moPct / 100)}<div><span><b>${moPct == null ? '–' : moPct + '%'}</b><small>${moPl ? moDn + ' de ' + moPl : 'sin plan'}</small></span></div></div><span>Cumplimiento del mes</span></a></div>`;
+    const tile = (k, l, unit, svg) => `<button type="button" class="fh-reg" data-reg="${k}">${svg}<span class="l">${l}</span><span class="v ${m[k] != null ? 'ok' : ''}">${m[k] != null ? esc(k === 'steps' ? Number(m[k]).toLocaleString('es-ES') : fmtKg(m[k])) + (unit ? ' ' + unit : '') : '+ ' + unit}</span></button>`;
+    const S18 = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const regHtml = `<section class="fh-regs" aria-label="Registrar hoy"><h3>Registrar hoy</h3><div>${tile('weight', 'Peso', 'kg', S18('<path d="M6 3h12l2 6H4zM4 9v12h16V9M9 14h6"/>'))}${tile('steps', 'Pasos', '', S18('<path d="M9 4c-2 0-3 2-3 5s2 4 2 7v3h4v-3c0-3 1-3 1-7s-1-5-4-5zM17 8c1 0 2 1 2 3s-1 3-1 5v3h-3"/>'))}${tile('sleep_h', 'Sueño', 'h', S18('<path d="M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z"/>'))}</div></section>`;
     const ck = notices.filter(nt => nt.k === 'ck');
     $app.querySelector('.content').innerHTML = `<div class="c-home h2">
       ${ck.map(nt => `<section class="notice n-ck ck-pin ${nt.late ? 'late' : ''}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span><button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button></section>`).join('')}
       ${hero}${rings}
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
-      <div data-po="coach">${coachCard(links)}</div>
-      <div data-po="logros" data-logros></div>
+      ${regHtml}
       <div data-po="avisos"><div data-pushcard></div>
       ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></section>`).join('')}</div>
-      <section class="card dm-card" data-po="registro"><h3>Registro de hoy${m.date ? ' <span class="pill green">guardado</span>' : ''}</h3>
-        <form class="dm-form" data-dm><label>Peso<span class="u-in"><input name="weight" type="number" step="0.05" min="20" max="350" inputmode="decimal" value="${m.weight ?? ''}" placeholder="–"><i>kg</i></span></label>
-          <label>Pasos<input name="steps" type="number" min="0" max="100000" step="1" inputmode="numeric" value="${m.steps ?? ''}" placeholder="–"></label>
-          <label>Sueño<span class="u-in"><input name="sleep_h" type="number" step="0.5" min="0" max="24" inputmode="decimal" value="${m.sleep_h ?? ''}" placeholder="–"><i>h</i></span></label>
-          <button class="btn small primary">${m.date ? 'Actualizar' : 'Guardar'}</button></form>
-        <p class="muted small">Pésate en ayunas, nada más levantarte: lo que cuenta es la media semanal.</p></section>
-      <div data-po="dieta">${diet}</div>
-      ${pg && canSee(c, 'objetivos') ? `<section class="card gl-home" data-po="objetivo"><header class="row gap"><h3 class="grow">Mi objetivo</h3><a class="small link-a" href="#/progreso">Ver progreso ›</a></header>${goalCard(pg, gData, { big: true, actions: false, compact: true })}</section>` : ''}
     </div>`;
     const box = $app.querySelector('.content'), home = box.querySelector('.c-home');
     const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
     wireCk(home);
-    const fw = home.querySelector('[data-focusw]'); if (fw) fw.onclick = () => { const i = home.querySelector('[data-dm] [name=weight]'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus(); } };
-    const fm = box.querySelector('[data-dm]');
-    fm.onsubmit = async e => {
-      e.preventDefault();
-      const v = k => { const x = String(fm[k].value).replace(',', '.').trim(); return x === '' ? null : Number(x); };
-      const row = { client_id: c.id, date: t0, weight: v('weight'), steps: v('steps') == null ? null : Math.round(v('steps')), sleep_h: v('sleep_h') };
-      if (row.weight == null && row.steps == null && row.sleep_h == null) { toast('Apunta al menos un dato', 'err'); return; }
-      const btn = fm.querySelector('button'); btn.disabled = true;
-      try { await safe(() => DB.upsert('daily_metrics', row, 'client_id,date'), 'Guardado ✓'); } catch (er) { /* aviso ya mostrado */ }
-      btn.disabled = false; btn.textContent = 'Actualizar';
-    };
+    const REG = { weight: ['Peso de hoy', 'kg', '0.05', 20, 350], steps: ['Pasos de hoy', '', '1', 0, 100000], sleep_h: ['Horas de sueño', 'h', '0.5', 0, 24] };
+    home.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => {
+      const k = b.dataset.reg, [ttl, unit, step, mn, mx] = REG[k];
+      modal(ttl, `<label>${esc(ttl)}<span class="u-in"><input name="v" type="number" step="${step}" min="${mn}" max="${mx}" inputmode="decimal" value="${m[k] ?? ''}" placeholder="–" autofocus>${unit ? `<i>${unit}</i>` : ''}</span></label>${k === 'weight' ? '<p class="muted small">Pésate en ayunas, nada más levantarte: lo que cuenta es la media semanal.</p>' : ''}`, {
+        submitLabel: 'Guardar',
+        onSubmit: async (f, fd) => {
+          const x = String(fd.get('v') || '').replace(',', '.').trim(), val = x === '' ? null : Number(x);
+          if (val == null || isNaN(val) || val < mn || val > mx) { toast('Escribe un valor válido', 'err'); throw new Error('v'); }
+          const row = { client_id: c.id, date: t0, weight: m.weight ?? null, steps: m.steps ?? null, sleep_h: m.sleep_h ?? null };
+          row[k] = k === 'steps' ? Math.round(val) : val;
+          await safe(() => DB.upsert('daily_metrics', row, 'client_id,date'), 'Guardado ✓');
+          clientHome();
+        }
+      });
+    });
     wireInstall(box); wirePushCard(box, false);
     askBasics(c);
-    homeWins(c, home.querySelector('[data-logros]'), { allRoutines, sessions: done, weeks, programs, ckins }).catch(er => console.warn('logros', er));
     if (!S.viewAs && HEALTH_ON) homeHealthNotice(home).catch(er => console.warn('salud', er));
-    home.insertAdjacentHTML('beforeend', '<div data-po="novedades" data-posts></div><div data-po="ventajas" data-perks></div>');
+    home.insertAdjacentHTML('beforeend', '<div data-po="novedades" data-posts></div>');
     await homePosts(home).catch(er => console.warn('píldoras', er));
-    if (window.JMRefer && 'referred_by' in c && canSee(c, 'referidos')) {   // migración 027
-      home.insertAdjacentHTML('beforeend', `<div data-po="referidos">${JMRefer.card(c)}</div>`);
-      const rb = home.querySelector('[data-refopen]'); if (rb) rb.onclick = () => JMRefer.open(c).catch(er => toast(er.message, 'err'));
-    }
     await applyLayout('inicio', home);
   }
 
