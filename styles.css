@@ -2357,3 +2357,23 @@ body.simple nav.bottom a, body.simple .tabbar a { font-size: 14px; }
 .sw-fin .opts { display: grid; gap: 10px; margin: 14px 0; } .sw-fin .opts label { flex-direction: row; }
 .sw-fin .opts input { position: absolute; opacity: 0; } .sw-fin .opts span { display: block; width: 100%; padding: 18px; border-radius: 18px; background: var(--card2); font-size: 22px; font-weight: 800; color: var(--text); text-align: center; }
 .sw-fin .opts input:checked + span { background: var(--accent); color: var(--accent-ink); }
+
+/* Desplegable de ejercicios de una rutina (cliente) */
+.dd-list li { flex-wrap: wrap; }
+.rl-ex { flex: 1 1 100%; width: 100%; margin-top: 2px; }
+.rl-ex summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; padding: 8px 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.rl-ex summary::-webkit-details-marker { display: none; }
+.rl-ex summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
+.rl-ex[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.rl-ex ol { list-style: none; margin: 0; padding: 0 6px 6px; display: grid; gap: 2px; counter-reset: ex; }
+.rl-ex li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; counter-increment: ex; }
+.rl-ex li::before { content: counter(ex); flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--card2); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.rl-ex li span { flex: 1; } .rl-ex li em { font-style: normal; color: var(--muted); font-weight: 600; }
+.rlist > li { display: block; }
+
+/* Entrenador en tema claro: activos en tinta oscura (como la tarjeta de hoy) y filas nuevas en gris neutro, sin tinte crema */
+:root:not([data-theme="dark"]) .side nav a.on, :root:not([data-theme="dark"]) .tabs a.on { background: #17171a; color: #fff; }
+:root:not([data-theme="dark"]) .tabs a.on { border-color: #17171a; }
+:root:not([data-theme="dark"]) .chip.on { background: #17171a; color: #fff; border-color: #17171a; }
+:root:not([data-theme="dark"]) .chip.on .n, :root:not([data-theme="dark"]) .chip.on small { color: rgba(255, 255, 255, .7); }
+:root:not([data-theme="dark"]) .act-i.new a { background: var(--card2); }

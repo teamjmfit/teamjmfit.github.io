@@ -736,6 +736,8 @@
     ['avisos', 'Avisos de entrenos y revisiones', true, 'A las 7 de la mañana, los días que le toca entrenar o enviar la revisión: sus tareas (también apuntar peso y sueño) y una frase de motivación (si activa las notificaciones en su móvil)'],
     ['libre', 'Modo libre: crear sus propias rutinas', false, 'Puede crear rutinas (ejercicios, series, reps y RIR) y registrar lo que entrene. Las tuyas no las puede tocar']];
   const canSee = (c, k) => { const p = (c && c.ui_prefs) || {}, m = UI_MODS.find(x => x[0] === k); return k in p ? !!p[k] : (m ? m[2] : true); };
+  // Desplegable «Ver ejercicios» de una rutina (sin tener que entrenar)
+  const exList = its => its && its.length ? `<details class="rl-ex"><summary>Ver ejercicios (${its.length})</summary><ol>${its.map(i => `<li class="${i.superset ? 'ss ss-' + esc(i.superset) : ''}"><span>${i.superset ? `<small class="ss-mini">${esc(i.superset)}</small> ` : ''}${esc(i.exercise_name)}</span><em>${i.sets}×${esc(i.reps)}</em></li>`).join('')}</ol></details>` : '';
   const isSimple = c => !!(c && c.simple_mode);   // migración 048: «Modo simple» (personas mayores)
   const clientNav = () => isSimple(S.client) ? CLIENT_NAV.filter(n => n.key === 'inicio' || n.key === 'perfil') : CLIENT_NAV.filter(n => n.key !== 'nutricion' || canSee(S.client, 'nutricion'));
 
@@ -4807,6 +4809,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const ckSt = window.JMCk ? JMCk.status(c, ckins, ckOn(c) ? await loadSkips(c.id) : [], t0) : null;
     const cw = currentWeek(weeks, programs);
     const routines = allRoutines.filter(r => (cw ? r.program_week_id === cw.id : !r.program_week_id));
+    const itemsH = routines.length ? await DB.list('routine_items', { in: { routine_id: routines.map(r => r.id) }, order: ['position', 'asc'] }).catch(() => []) : [];
     const d = isoDay(), wkS = addDays(t0, 1 - d), wkE = addDays(wkS, 6);
     const notices = clientNotices(c, ckins, wkS, d, t0, ckSt);
     if (notices.some(nt => nt.k === 'pay')) logPaySeen('aviso');
@@ -4862,7 +4865,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       const lab = ds === t0 ? 'Hoy' : cap1(fmtDate(ds, { weekday: 'long', day: 'numeric', month: 'long' }));
       const rows = [
         ...dn.map(s => { const r = byId(allRoutines, s.routine_id); return `<li class="dd-ok">${ic('check')}<span class="grow"><b>${esc(r ? r.name : 'Entreno')}</b><small>Hecho${s.started_at ? ' · ' + esc(String(s.started_at).slice(11, 16)) : ''}</small></span></li>`; }),
-        ...pl.map(r => `<li>${ic('dumbbell')}<span class="grow"><b>${esc(r.name)}</b><small>${ds === t0 ? 'Te toca hoy' : 'Te toca ese día'}</small></span>${ds === t0 ? `<a class="btn small primary" href="#/entreno/${r.id}">${ic('play')} Empezar</a>` : ''}</li>`),
+        ...pl.map(r => `<li>${ic('dumbbell')}<span class="grow"><b>${esc(r.name)}</b><small>${ds === t0 ? 'Te toca hoy' : 'Te toca ese día'}</small></span>${ds === t0 ? `<a class="btn small primary" href="#/entreno/${r.id}">${ic('play')} Empezar</a>` : ''}${exList(itemsH.filter(i => i.routine_id === r.id))}</li>`),
         ...ev.map(e => `<li>${ic(EV_KINDS[e.kind] ? EV_KINDS[e.kind][1] : 'clock')}<span class="grow"><b>${esc(evTitle(e))}</b><small>${evDone(e, sessions, ckins) ? 'Hecho ✓' : esc(EV_KINDS[e.kind] ? EV_KINDS[e.kind][0] : '')}</small></span>${e.kind === 'checkin' && !evDone(e, sessions, ckins) && ds <= t0 ? '<button type="button" class="btn small primary" data-evck>Hacer revisión</button>' : ''}</li>`)];
       return `<h4>${esc(lab)}</h4>${rows.length ? `<ul class="dd-list">${rows.join('')}</ul>` : `<p class="muted small">${ds < t0 ? 'Ese día no apuntaste ningún entreno.' : ds > wkE ? 'Tu entrenador publicará esa semana más adelante.' : 'Día de descanso 😌'}</p>`}
         ${ds >= wkS && ds <= wkE ? '<a class="small link-a" href="#/rutina">Ver mi semana ›</a>' : ''}`;
@@ -5366,7 +5369,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const mins = its => Math.round(its.reduce((s, i) => s + i.sets * (45 + i.rest_sec), 0) / 60);
     const doneWk = new Set(doneWeek.map(s => s.routine_id));
     const rrow = r => { const its = items.filter(i => i.routine_id === r.id);
-      return `<li><a href="#/entreno/${r.id}" class="${doneWk.has(r.id) ? 'did' : ''}"><span class="rday">${r.day ? esc(DIAS[r.day].slice(0, 3)) : '—'}</span><span class="grow"><b>${esc(r.name)}</b><small>${its.length} ejercicios · ~${mins(its)} min${doneWk.has(r.id) ? ' · hecho esta semana' : ''}</small></span><span class="rgo">${ic(doneWk.has(r.id) ? 'check' : 'play')}</span></a></li>`; };
+      return `<li><a href="#/entreno/${r.id}" class="${doneWk.has(r.id) ? 'did' : ''}"><span class="rday">${r.day ? esc(DIAS[r.day].slice(0, 3)) : '—'}</span><span class="grow"><b>${esc(r.name)}</b><small>${its.length} ejercicios · ~${mins(its)} min${doneWk.has(r.id) ? ' · hecho esta semana' : ''}</small></span><span class="rgo">${ic(doneWk.has(r.id) ? 'check' : 'play')}</span></a>${exList(its)}</li>`; };
     const pending = getActiveWorkout();
     const wkS = ymd(weekStart), wkE = addDays(wkS, 6);
     const evToday = events.filter(e => e.date === t0), evNext = events.filter(e => e.date > t0 && e.date <= addDays(t0, 6));
