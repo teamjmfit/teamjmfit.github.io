@@ -736,7 +736,8 @@
     ['avisos', 'Avisos de entrenos y revisiones', true, 'A las 7 de la mañana, los días que le toca entrenar o enviar la revisión: sus tareas (también apuntar peso y sueño) y una frase de motivación (si activa las notificaciones en su móvil)'],
     ['libre', 'Modo libre: crear sus propias rutinas', false, 'Puede crear rutinas (ejercicios, series, reps y RIR) y registrar lo que entrene. Las tuyas no las puede tocar']];
   const canSee = (c, k) => { const p = (c && c.ui_prefs) || {}, m = UI_MODS.find(x => x[0] === k); return k in p ? !!p[k] : (m ? m[2] : true); };
-  const clientNav = () => CLIENT_NAV.filter(n => n.key !== 'nutricion' || canSee(S.client, 'nutricion'));
+  const isSimple = c => !!(c && c.simple_mode);   // migración 048: «Modo simple» (personas mayores)
+  const clientNav = () => isSimple(S.client) ? CLIENT_NAV.filter(n => n.key === 'inicio' || n.key === 'perfil') : CLIENT_NAV.filter(n => n.key !== 'nutricion' || canSee(S.client, 'nutricion'));
 
   // ---------- Ajustes para todos los clientes a la vez (qué ven en su app y su check-in)
   async function allClientsSettings() {
@@ -1120,6 +1121,8 @@
           <label>Frecuencia<select name="ck_freq">${JMCk.FREQ.map(([v, l]) => `<option value="${v}" ${JMCk.freqOf(c) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label data-ckanchor ${JMCk.freqOf(c) === 'quincenal' ? '' : 'hidden'}>Empieza la semana del<input name="ck_anchor" type="date" value="${esc(JMCk.freqOf(c) === 'quincenal' && c.ck_anchor ? c.ck_anchor : JMCk.monday(today()))}"><small class="muted">Le tocará el viernes de la segunda semana, y así cada 15 días.</small></label>
           <small class="muted">El día clave es el viernes. Si no lo envía, le sale fijo arriba en Inicio hasta que lo envíe o tú lo descartes. Con «Sin check-in» no le sale nada (su historial se conserva).</small></fieldset>` : ''}
+        ${!isNew && 'simple_mode' in c ? `<fieldset class="full rem-set"><legend>Modo simple</legend>
+          <label class="check"><input type="checkbox" name="simple_mode" ${c.simple_mode ? 'checked' : ''}> <span><b>Activar el modo simple en su app</b><small class="muted"> · Pensado para personas mayores: Inicio con un solo botón (el entreno de hoy), letra grande y el entreno de una serie cada vez, sin menús ni gráficas.</small></span></label></fieldset>` : ''}
         ${!isNew && 'ui_prefs' in c ? `<fieldset class="full rem-set ui-set"><legend>Qué ve en su app</legend>
           ${UI_MODS.map(([k, l, def, h]) => `<label class="check"><input type="checkbox" name="ui_${k}" ${canSee(c, k) ? 'checked' : ''}> <span><b>${esc(l)}</b><small class="muted"> · ${esc(h)}${def ? '' : ' (desactivado por defecto)'}</small></span></label>`).join('')}
           <small class="muted">Para comprobarlo: su ficha → Progreso → «Ver como el cliente». Pagos y el análisis completo de la semana siguen siendo solo tuyos.</small></fieldset>` : ''}
@@ -1143,6 +1146,7 @@
           if (appMode) { try { await JMCobros.linkClient(cl, shRow ? { plan: shRow.plan, price: shRow.precio, method: shRow.metodo, start: shRow.alta } : {}); if (shRow) toast(`${shRow.nombre} añadido a Cobros`, 'ok'); } catch (e) { toast('No se pudo crear su ficha de cobro: ' + e.message, 'err'); } return; }
           if (!shRow) return; try { await DB.sheets('altaCliente', { cliente: shRow }); S.sheet = null; try { localStorage.removeItem('jmfit-sheet'); } catch (e) { /* nada */ } toast(`${shRow.nombre} añadido a la hoja de cobros`, 'ok'); }
           catch (e) { toast('No se pudo añadir a la hoja de cobros: ' + e.message + '. Añádelo a mano o actualiza el script de la hoja.', 'err'); } };
+        if (!isNew && 'simple_mode' in c) d.simple_mode = !!fd.get('simple_mode');
         if (!isNew && 'remind_checkin' in c) { d.remind_checkin = !!fd.get('remind_checkin'); d.remind_payment = !!fd.get('remind_payment'); }
         Object.keys(d).filter(k => k.startsWith('ui_') && k !== 'ui_prefs').forEach(k => delete d[k]);
         if (!isNew && 'ui_prefs' in c) { const up = {}; UI_MODS.forEach(([k, , def]) => { const on = !!fd.get('ui_' + k); if (on !== def) up[k] = on; }); d.ui_prefs = up; }
@@ -2859,7 +2863,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     try { localStorage.setItem('jmfit-theme', t); } catch (e) { /* solo esta sesión */ }
     document.documentElement.dataset.theme = t;
     const m = document.querySelector('meta[name=theme-color]'), dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    if (m) m.content = dark ? '#0e0e10' : '#e9e3d6';
+    if (m) m.content = dark ? '#0e0e10' : '#f5f6f8';
   }
   function themeModal() {
     const f = modal('Apariencia y avisos', `<p class="muted small">Solo cambia en este dispositivo.</p><div class="theme-set">${THEMES.map(([k, l]) => `<button type="button" class="btn ${getTheme() === k ? 'on' : ''}" data-th="${k}">${l}</button>`).join('')}</div>
@@ -4505,9 +4509,10 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (bill && bill.blocked) return paywall();
     if (bill && bill.days_over != null && bill.days_over >= 0) billingPopup(bill);
     const [r0, r1] = S.route;
+    document.body.classList.toggle('simple', isSimple(S.client));
     if (r0 === 'entreno') return workout(r1);
     if (!r0) return clientHome();
-    if (r0 === 'rutina') return clientToday();
+    if (r0 === 'rutina' && !isSimple(S.client)) return clientToday();
     if (r0 === 'perfil') return clientProfile();
     if (r0 === 'pildoras') return clientPosts();
     if (r0 === 'nutricion') return canSee(S.client, 'nutricion') ? clientNutrition() : go('#/');
@@ -4778,6 +4783,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   }
 
   async function clientHome() {
+    if (isSimple(S.client)) return clientHomeSimple();
     const c = S.client, first = c.name.split(' ')[0];
     const t0 = today(), fr = HOME_FR[(+t0.slice(8) + c.name.length) % HOME_FR.length];
     shell(clientNav(), 'inicio', loading(), { title: `${S.client.sex === 'female' ? 'Bienvenida' : S.client.sex === 'male' ? 'Bienvenido' : 'Hola'}, ${first}`, sub: fr, actions: avatarBtn() });
@@ -4861,9 +4867,22 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       return `<h4>${esc(lab)}</h4>${rows.length ? `<ul class="dd-list">${rows.join('')}</ul>` : `<p class="muted small">${ds < t0 ? 'Ese día no apuntaste ningún entreno.' : ds > wkE ? 'Tu entrenador publicará esa semana más adelante.' : 'Día de descanso 😌'}</p>`}
         ${ds >= wkS && ds <= wkE ? '<a class="small link-a" href="#/rutina">Ver mi semana ›</a>' : ''}`;
     };
+    // ---- Estilo «Foco»: tarjeta oscura con el entreno de hoy + anillo de la semana
+    const trToday = plannedOn(t0).filter(r => !doneOn(t0).some(s => s.routine_id === r.id)), trDone = doneOn(t0).length > 0;
+    const trItems = trToday[0] ? await DB.list('routine_items', { eq: { routine_id: trToday[0].id }, order: ['position', 'asc'] }).catch(() => []) : [];
+    let wkPl = 0, wkDn = 0; for (let i = 0; i < 7; i++) { const ds = addDays(wkS, i); wkDn += doneOn(ds).length; wkPl += plannedOn(ds).length; }
+    const wkTot = Math.max(wkPl + wkDn, wkDn, 1), CR = 2 * Math.PI * 40;
+    const hero = pending ? '' : trToday[0] ? `<section class="fh-hero"><div class="k">Hoy te toca</div><h2>${esc(trToday[0].name)}</h2>
+        <ul>${trItems.slice(0, 5).map((i, n) => `<li><i>${n + 1}</i><span>${esc(i.exercise_name)}</span></li>`).join('')}${trItems.length > 5 ? `<li><i>+</i><span>${trItems.length - 5} más</span></li>` : ''}</ul>
+        <a class="go" href="#/entreno/${esc(trToday[0].id)}">${ic('play')} Empezar entreno</a></section>`
+      : trDone ? '<section class="fh-hero done"><div class="k">Hoy</div><h2>¡Entreno hecho!</h2></section>'
+      : '<section class="fh-hero rest"><div class="k">Hoy</div><h2>Descanso</h2><p class="muted small" style="margin:0">Hoy no te toca entrenar. Recupera, come bien y duerme.</p></section>';
+    const rings = `<div class="fh-rings"><a class="fh-ring" href="#/rutina"><div class="rg"><svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(Math.min(1, wkDn / wkTot) * CR).toFixed(1)} ${CR.toFixed(1)}"/></svg><div><span><b>${wkDn}/${wkTot}</b><small>entrenos</small></span></div></div><span>Esta semana</span></a>
+      <button type="button" class="fh-ring" data-focusw style="border:0;font:inherit"><div class="rg"><svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="${m.weight != null ? 'var(--green)' : 'var(--line)'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${m.weight != null ? CR.toFixed(1) : 0} ${CR.toFixed(1)}"/></svg><div><span><b>${m.weight != null ? esc(fmtKg(m.weight)) : '+'}</b><small>${m.weight != null ? 'kg hoy' : 'peso'}</small></span></div></div><span>Registro de hoy</span></button></div>`;
     const ck = notices.filter(nt => nt.k === 'ck');
     $app.querySelector('.content').innerHTML = `<div class="c-home h2">
       ${ck.map(nt => `<section class="notice n-ck ck-pin ${nt.late ? 'late' : ''}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span><button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button></section>`).join('')}
+      ${hero}${rings}
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       <div data-po="coach">${coachCard(links)}</div>
       <div data-po="logros" data-logros></div>
@@ -4882,6 +4901,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const box = $app.querySelector('.content'), home = box.querySelector('.c-home');
     const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
     wireCk(home);
+    const fw = home.querySelector('[data-focusw]'); if (fw) fw.onclick = () => { const i = home.querySelector('[data-dm] [name=weight]'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus(); } };
     const loadMonth = async () => { const days = monthDays(mon); evs = ((await loadEvents(c.id, days[0], days[days.length - 1]).catch(() => [])) || []).filter(e => e.visible !== false); };
     const drawCal = () => { box.querySelector('[data-cal]').innerHTML = calHtml(); box.querySelector('[data-cday]').innerHTML = dayHtml(); wireCk(box.querySelector('[data-cday]')); };
     box.querySelector('[data-cal]').addEventListener('click', async e => {
@@ -4911,6 +4931,57 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     }
     await applyLayout('inicio', home);
     await loadMonth(); drawCal();
+  }
+
+
+  // ---------- Modo simple (migración 048): Inicio con lo justo — el entreno de hoy, el peso y poco más
+  async function clientHomeSimple() {
+    const c = S.client, first = c.name.split(' ')[0], t0 = today();
+    shell(clientNav(), 'inicio', loading(), { title: `${c.sex === 'female' ? 'Bienvenida' : c.sex === 'male' ? 'Bienvenido' : 'Hola'}, ${first}`, actions: avatarBtn() });
+    fillAvatars($app);
+    const progs0 = await DB.list('programs', { eq: { client_id: c.id } }).catch(() => []);
+    if (await rollWeeks(progs0)) DB.clearCache && DB.clearCache();
+    const [allRoutines, sessions, programs, weeks, ckins] = await Promise.all([
+      DB.list('routines', { eq: { client_id: c.id }, order: ['position', 'asc'] }),
+      DB.list('sessions', { eq: { client_id: c.id }, order: ['started_at', 'desc'], limit: 60 }),
+      DB.list('programs', { eq: { client_id: c.id } }).catch(() => []),
+      DB.list('program_weeks', { eq: { client_id: c.id, published: true } }).catch(() => []),
+      DB.list('checkins', { eq: { client_id: c.id }, order: ['date', 'desc'], limit: 30 }).catch(() => [])
+    ]);
+    const ckSt = window.JMCk ? JMCk.status(c, ckins, ckOn(c) ? await loadSkips(c.id) : [], t0) : null;
+    const d = isoDay(), wkS = addDays(t0, 1 - d);
+    const ck = clientNotices(c, ckins, wkS, d, t0, ckSt).filter(nt => nt.k === 'ck');
+    const actP = new Set(programs.filter(p => p.status === 'active').map(p => p.id)), pw = weeks.filter(w => actP.has(w.program_id));
+    const fixedR = allRoutines.filter(r => !r.program_week_id);
+    const plannedOn = ds => { const dow = ((new Date(ds + 'T12:00:00').getDay() + 6) % 7) + 1, w = pw.find(x => x.start_date <= ds && ds <= addDays(x.start_date, 6));
+      return w ? allRoutines.filter(r => r.program_week_id === w.id && r.day === dow) : pw.length ? [] : fixedR.filter(r => r.day === dow); };
+    const doneToday = sessions.filter(s => s.finished_at && String(s.started_at).slice(0, 10) === t0);
+    const left = plannedOn(t0).filter(r => !doneToday.some(s => s.routine_id === r.id));
+    const pending = getActiveWorkout();
+    let nextDay = ''; for (let i = 1; i <= 7 && !nextDay; i++) { const p = plannedOn(addDays(t0, i)); if (p.length) nextDay = cap1(fmtDate(addDays(t0, i), { weekday: 'long' })); }
+    const big = pending ? `<a class="sm-big" href="#/entreno/${esc(pending.routine_id)}"><span class="k">Entreno a medias</span><h2>${esc(pending.routine_name)}</h2><span class="go">${ic('play')} Continuar</span></a>`
+      : left[0] ? `<a class="sm-big" href="#/entreno/${esc(left[0].id)}"><span class="k">Hoy te toca</span><h2>${esc(left[0].name)}</h2><span class="go">${ic('play')} Empezar</span></a>`
+      : doneToday.length ? '<div class="sm-big done"><span class="k">Hoy</span><h2>¡Entreno hecho! 💪</h2><span>Ya puedes descansar.</span></div>'
+      : `<div class="sm-big rest"><span class="k">Hoy</span><h2>Descanso</h2><span class="muted">${nextDay ? 'Tu próximo entreno: ' + esc(nextDay) + '.' : 'Hoy no te toca entrenar.'}</span></div>`;
+    const dm = ((await DB.list('daily_metrics', { eq: { client_id: c.id, date: t0 } }).catch(() => [])) || [])[0] || {};
+    $app.querySelector('.content').innerHTML = `<div class="sm-home">
+      ${big}
+      ${ck.map(nt => `<button type="button" class="sm-link" data-evck style="border:0;font:inherit;text-align:left;width:100%;cursor:pointer">${ic(nt.ic)}<span class="grow">Hacer mi revisión<small>${esc(nt.s)}</small></span></button>`).join('')}
+      <form class="sm-card" data-sw><h3>Mi peso de hoy</h3>
+        <div class="row-w"><input name="weight" type="number" step="0.1" min="20" max="350" inputmode="decimal" value="${dm.weight ?? ''}" placeholder="kg" aria-label="Peso en kilos"><button class="sm-btn" style="width:auto;min-width:140px">${dm.date ? 'Actualizar' : 'Guardar'}</button></div>
+        <p class="muted small">Mejor en ayunas, al levantarte.</p></form>
+    </div>`;
+    $app.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
+    const fm = $app.querySelector('[data-sw]');
+    fm.onsubmit = async e => {
+      e.preventDefault();
+      const kg = num(String(fm.weight.value).replace(',', '.').trim());
+      if (kg == null) return toast('Escribe tu peso', 'err');
+      const btn = fm.querySelector('button'); btn.disabled = true;
+      try { await safe(() => DB.upsert('daily_metrics', { client_id: c.id, date: t0, weight: kg }, 'client_id,date'), 'Guardado ✓'); btn.textContent = 'Actualizar'; } catch (er) { /* aviso ya mostrado */ }
+      btn.disabled = false;
+    };
+    askBasics(c);
   }
 
   // ---------- Inicio del cliente: «Tu progreso» (adherencia al plan, cumplimiento y 3 mejoras de fuerza), muy visual
@@ -5755,6 +5826,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   let restTimer = null;
   const openMedia = new Set(); // vídeos desplegados en el entreno actual
   function drawWorkout(w) {
+    if (isSimple(S.client)) return drawWorkoutSimple(w);
     const total = w.ex.reduce((s, e) => s + e.sets.length, 0);
     const done = w.ex.reduce((s, e) => s + e.sets.filter(x => x.done).length, 0);
     $app.innerHTML = `<div class="wk">
@@ -5858,6 +5930,71 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     };
     $app.querySelector('[data-finish]').onclick = () => finishWorkout(w, done);
     if (restTimer) bindRest();
+  }
+
+
+  // ---- Entreno en modo simple: un ejercicio y una serie cada vez, botones grandes, mismo formato de datos que el normal
+  let swRest = null, swIv = null;
+  function drawWorkoutSimple(w) {
+    if (swIv) { clearInterval(swIv); swIv = null; }
+    document.body.classList.add('simple');
+    const flat = []; w.ex.forEach((e, ei) => e.sets.forEach((s, si) => flat.push({ e, ei, s, si })));
+    const nDone = flat.filter(x => x.s.done).length, cur = flat.find(x => !x.s.done);
+    const bar = `<div class="sw-bar">${w.ex.map((e, i) => `<i class="${e.sets.length && e.sets.every(s => s.done) ? 'ok' : cur && cur.ei === i ? 'on' : ''}"></i>`).join('')}</div>`;
+    const exit = `<button class="icon-btn" data-exit aria-label="Salir">${ic('back')}</button>`;
+    const bindExit = () => { $app.querySelector('[data-exit]').onclick = async () => {
+      if (nDone === 0 || await confirmBox('Tu progreso se queda guardado en este móvil y podrás seguir luego. ¿Salir?', 'Salir')) { if (nDone === 0) clearWorkout(); swRest = null; go('#/'); } }; };
+    requestWakeLock();
+    if (swRest && Date.now() < swRest.end) {   // descanso
+      $app.innerHTML = `<div class="sw"><div class="sw-top">${exit}<span class="grow">Descansa un momento</span></div>${bar}
+        <div class="rest-big"><b data-rt>0:00</b><p>${cur ? 'Después: ' + esc(cur.e.name) + ', serie ' + (cur.si + 1) : ''}</p></div>
+        <button class="sm-btn alt done-btn" data-skip>Seguir ya</button></div>`;
+      bindExit();
+      const t = $app.querySelector('[data-rt]'), end = () => { swRest = null; drawWorkoutSimple(w); };
+      const upd = () => { const l = Math.max(0, Math.round((swRest.end - Date.now()) / 1000)); t.textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; if (l <= 0) { beep(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); end(); } };
+      swIv = setInterval(upd, 400); upd(); $app.querySelector('[data-skip]').onclick = end; return;
+    }
+    swRest = null;
+    if (!cur) {   // todo hecho
+      $app.innerHTML = `<div class="sw"><div class="sw-top">${exit}</div>${bar}<div class="rest-big"><span style="font-size:72px">🎉</span><p><strong style="font-size:34px;color:var(--text)">¡Has terminado!</strong><br>${nDone} series hechas.</p></div>
+        <button class="sm-btn done-btn" data-fin>Terminar entreno</button></div>`;
+      bindExit(); $app.querySelector('[data-fin]').onclick = () => finishWorkout(w, nDone); return;
+    }
+    const { e, ei, s, si } = cur, n = e.sets.length;
+    if (s.w === '' || s.w == null) { const pv = e.prev && e.prev[si] ? e.prev[si] : e.prev && e.prev[e.prev.length - 1]; if (pv && pv.w != null) s.w = String(pv.w); }
+    if (s.r === '' || s.r == null) { const def = parseInt(String(e.reps).split(/[-–]/).pop(), 10); if (!isNaN(def) && s.tag !== 'AMRAP') s.r = String(def); }
+    const iso = s.tag === 'ISO';
+    $app.innerHTML = `<div class="sw"><div class="sw-top">${exit}<span class="grow">Ejercicio ${ei + 1} de ${w.ex.length}</span></div>${bar}
+      <div><h1>${esc(e.name)}</h1><div class="sub">Serie ${si + 1} de ${n}${e.reps ? ' · ' + esc(e.reps) + (iso ? ' seg' : ' repeticiones') : ''}</div></div>
+      ${e.prevAt ? `<p class="last">Última vez: ${e.prev.slice(0, 1).map(p => `${p.w != null ? fmtKg(p.w) + ' kg' : '–'} × ${p.r ?? '–'}`).join('')}</p>` : ''}
+      ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ''}
+      ${mediaInfo(e.media) ? `<div data-vm>${mediaFacade(e.media)}</div>` : ''}
+      <div class="stp"><button type="button" data-st="w-" aria-label="Menos peso">−</button><div><small>Kilos</small><input name="w" inputmode="decimal" value="${esc(s.w)}" placeholder="0" aria-label="Kilos"></div><button type="button" data-st="w+" aria-label="Más peso">+</button></div>
+      <div class="stp"><button type="button" data-st="r-" aria-label="Menos">−</button><div><small>${iso ? 'Segundos' : 'Repeticiones'}</small><input name="r" inputmode="numeric" value="${esc(s.r)}" placeholder="0" aria-label="${iso ? 'Segundos' : 'Repeticiones'}"></div><button type="button" data-st="r+" aria-label="Más">+</button></div>
+      <button class="sm-btn done-btn" data-ok>${ic('check')} Hecho</button>
+      <div class="row gap wrap" style="justify-content:center">${nDone ? '<button type="button" class="link" data-undo>Me equivoqué: volver atrás</button>' : ''}<button type="button" class="link" data-skipex>No puedo hacer este ejercicio</button></div></div>`;
+    bindExit(); bindMedia($app);
+    const iw = $app.querySelector('[name=w]'), ir = $app.querySelector('[name=r]');
+    const kgStep = 2.5, put = () => { s.w = iw.value.replace(',', '.'); s.r = ir.value.replace(',', '.'); saveWorkout(w); };
+    iw.oninput = ir.oninput = put;
+    $app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+      const k = b.dataset.st[0], sg = b.dataset.st[1] === '+' ? 1 : -1, i = k === 'w' ? iw : ir, v = num(i.value.replace(',', '.')) || 0;
+      i.value = String(Math.max(0, k === 'w' ? Math.round((v + sg * kgStep) * 2) / 2 : v + sg)).replace('.', ','); put();
+    });
+    $app.querySelector('[data-ok]').onclick = () => {
+      put(); s.done = true;
+      if (s.w !== '' && !isNaN(+s.w)) e.sets.slice(si + 1).forEach(x => { if (x.w === '' && !x.done) x.w = s.w; });
+      if (navigator.vibrate) navigator.vibrate(30);
+      const more = w.ex.some(x => x.sets.some(y => !y.done));
+      if (more && e.rest > 0) swRest = { end: Date.now() + Math.min(e.rest, 180) * 1000 };
+      saveWorkout(w); drawWorkoutSimple(w);
+    };
+    const un = $app.querySelector('[data-undo]');
+    if (un) un.onclick = () => { const last = [...flat].reverse().find(x => x.s.done); if (last) { last.s.done = false; saveWorkout(w); } swRest = null; drawWorkoutSimple(w); };
+    $app.querySelector('[data-skipex]').onclick = async () => {
+      if (!(await confirmBox('¿Saltar el resto de este ejercicio? No pasa nada, pasamos al siguiente.', 'Saltar'))) return;
+      e.sets = e.sets.filter(x => x.done); saveWorkout(w); swRest = null; drawWorkoutSimple(w);
+    };
   }
 
   // ---- Avisos por serie: RIR muy alto o repeticiones lejos de lo pautado
@@ -5972,8 +6109,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   function finishWorkout(w, done) {
     if (!done) return toast('Marca al menos una serie como hecha', 'err');
-    const realMin = Math.max(1, Math.round((Date.now() - new Date(w.started_at)) / 6e4)), longMin = realMin > 150;
-    modal('¡Entreno terminado! 🎉', `
+    const realMin = Math.max(1, Math.round((Date.now() - new Date(w.started_at)) / 6e4)), longMin = realMin > 150, simple = isSimple(S.client);
+    const sdur = Math.min(180, Math.max(5, realMin));
+    modal('¡Entreno terminado! 🎉', simple ? `<div class="sw-fin"><p><b>${done}</b> series hechas. ¡Muy bien!</p>
+      <input type="hidden" name="dur_h" value="${Math.floor(sdur / 60)}"><input type="hidden" name="dur_m" value="${sdur % 60}">
+      <p>¿Cómo ha ido?</p><div class="opts">${[[5, '😀 Fácil'], [7, '🙂 Normal'], [9, '😓 Duro']].map(([v, l]) => `<label><input type="radio" name="rpe" value="${v}"><span>${l}</span></label>`).join('')}</div></div>` : `
       <p>${done} series completadas.</p>
       <fieldset class="dur"><legend>¿Cuánto duró el entreno?</legend>
         <label><input name="dur_h" type="number" inputmode="numeric" min="0" max="3" step="1" value="${longMin ? '' : Math.floor(realMin / 60)}" placeholder="1"><span>h</span></label>
@@ -5983,7 +6123,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <fieldset class="scale ten"><legend>Sensaciones entrenando <small>1 fatal · 10 genial</small></legend>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<label><input type="radio" name="feel" value="${v}"><span>${v}</span></label>`).join('')}</fieldset>
       <fieldset class="scale ten"><legend>¿Cuánto te ha motivado la sesión? <small>1 nada · 10 muchísimo</small></legend>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<label><input type="radio" name="motiv" value="${v}"><span>${v}</span></label>`).join('')}</fieldset>
       <label>Comentario para tu entrenador (opcional)<textarea name="notes" rows="3" placeholder="Molestias, sensaciones, cambios…"></textarea></label>`, {
-      submitLabel: 'Guardar entreno',
+      submitLabel: simple ? 'Guardar' : 'Guardar entreno',
       onSubmit: async (f, fd) => {
         const c = S.client;
         const hh = parseInt(fd.get('dur_h'), 10) || 0, mm = parseInt(fd.get('dur_m'), 10) || 0, dur = hh * 60 + mm;
@@ -6000,7 +6140,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           logs.push(l); if (kg && !isNaN(r) && s.tag !== 'ISO') vol += kg * r; }); });
         await safe(async () => {
           const srow = { client_id: c.id, routine_id: w.routine_id, routine_name: w.routine_name, started_at: w.started_at, finished_at: finished, rpe: num(fd.get('rpe')), notes: fd.get('notes'), volume: vol };
-          const feel = num(fd.get('feel')), motiv = num(fd.get('motiv'));
+          const feel = simple ? ({ 9: 3, 7: 6, 5: 9 })[num(fd.get('rpe'))] : num(fd.get('feel')), motiv = num(fd.get('motiv'));
           if (feel) srow.feel = feel; if (motiv) srow.motivation = motiv;
           let s;
           try { [s] = await DB.insert('sessions', srow); }
