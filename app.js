@@ -4844,32 +4844,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const plannedOn = ds => { const dow = ((new Date(ds + 'T12:00:00').getDay() + 6) % 7) + 1, w = wkOn(ds);
       if (w) return allRoutines.filter(r => r.program_week_id === w.id && r.day === dow);
       return pw.length ? [] : fixedR.filter(r => r.day === dow); };
-    const wkTag = a => { const w = wkOn(a); if (!w) return '';
-      const p = programs.find(x => x.id === w.program_id), k = w.kind || 'normal', tot = p && p.meso_weeks ? Math.max(p.meso_weeks, w.week_no) : null;
-      const txt = k === 'deload' ? '↓ Descarga' : k === 'normal' ? '↑ Carga' : (KINDS[k] ? (KINDS[k][1] || '•') + ' ' + KINDS[k][0] : k);
-      return `<div class="cal-wk ${k === 'deload' ? 'dl' : 'ld'}"><b>${esc(txt)}</b><span>Semana ${w.week_no}${tot ? ' de ' + tot : ''}</span></div>`; };
-    const calHtml = () => {
-      const days = monthDays(mon), lab = `${fmtDate(days[0], { day: 'numeric', month: 'short' })} – ${fmtDate(days[27], { day: 'numeric', month: 'short' })}`;
-      return `<header class="cal-h"><span class="cal-ic">${ic('dumbbell')}</span><div class="grow"><b>Rutina</b><small>Tus próximas semanas</small></div>
-          <div class="cal-nav"><button type="button" class="icon-btn" data-cm="-1" aria-label="4 semanas antes">‹</button><span class="cal-m">${esc(lab)}</span><button type="button" class="icon-btn" data-cm="1" aria-label="4 semanas después">›</button></div></header>
-        <div class="cal-g cal-4" role="grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<span class="cal-w">${x}</span>`).join('')}
-        ${days.map((ds, i) => { const dns = doneOn(ds), pls = plannedOn(ds).filter(r => !dns.some(s => s.routine_id === r.id)), ev = evs.some(e => e.date === ds && e.kind !== 'note');
-          const nm = dns.length ? (byId(allRoutines, dns[0].routine_id) || {}).name || dns[0].routine_name || 'Entreno' : pls.length ? pls[0].name : '';
-          const st = dns.length ? 'done' : pls.length ? (ds < t0 ? 'miss' : 'plan') : '', w = wkOn(ds), dl = w && w.kind === 'deload';
-          return `${i % 7 === 0 ? wkTag(ds) : ''}<button type="button" data-cd="${ds}" class="${ds === t0 ? 'today' : ''} ${ds === sel ? 'sel' : ''} ${ds < t0 ? 'past' : ''} ${w ? (dl ? 'w-dl' : 'w-ld') : ''}" aria-pressed="${ds === sel}" aria-label="${esc(fmtDate(ds, { weekday: 'long', day: 'numeric', month: 'long' }))}${nm ? ': ' + esc(nm) : ''}">
-            <span class="cd-n">${+ds.slice(8)}${+ds.slice(8) === 1 ? `<small>${esc(fmtDate(ds, { month: 'short' }).replace('.', ''))}</small>` : ''}</span>${nm ? `<span class="cd-r ${st}">${dns.length ? '✓ ' : ''}${esc(nm)}</span>` : ''}${ev ? '<em class="d-ev"></em>' : ''}</button>`; }).join('')}</div>
-        <p class="cal-key"><span><em class="k-done"></em>Hecho</span><span><em class="k-plan"></em>Te toca</span>${pw.some(w => w.kind === 'deload') ? '<span><em class="k-dl"></em>Descarga</span>' : ''}<span><em class="d-ev"></em>En tu calendario</span></p>`;
-    };
-    const dayHtml = () => {
-      const ds = sel, dn = doneOn(ds), pl = plannedOn(ds).filter(r => !dn.some(s => s.routine_id === r.id)), ev = evs.filter(e => e.date === ds);
-      const lab = ds === t0 ? 'Hoy' : cap1(fmtDate(ds, { weekday: 'long', day: 'numeric', month: 'long' }));
-      const rows = [
-        ...dn.map(s => { const r = byId(allRoutines, s.routine_id); return `<li class="dd-ok">${ic('check')}<span class="grow"><b>${esc(r ? r.name : 'Entreno')}</b><small>Hecho${s.started_at ? ' · ' + esc(String(s.started_at).slice(11, 16)) : ''}</small></span></li>`; }),
-        ...pl.map(r => `<li>${ic('dumbbell')}<span class="grow"><b>${esc(r.name)}</b><small>${ds === t0 ? 'Te toca hoy' : 'Te toca ese día'}</small></span>${ds === t0 ? `<a class="btn small primary" href="#/entreno/${r.id}">${ic('play')} Empezar</a>` : ''}${exList(itemsH.filter(i => i.routine_id === r.id))}</li>`),
-        ...ev.map(e => `<li>${ic(EV_KINDS[e.kind] ? EV_KINDS[e.kind][1] : 'clock')}<span class="grow"><b>${esc(evTitle(e))}</b><small>${evDone(e, sessions, ckins) ? 'Hecho ✓' : esc(EV_KINDS[e.kind] ? EV_KINDS[e.kind][0] : '')}</small></span>${e.kind === 'checkin' && !evDone(e, sessions, ckins) && ds <= t0 ? '<button type="button" class="btn small primary" data-evck>Hacer revisión</button>' : ''}</li>`)];
-      return `<h4>${esc(lab)}</h4>${rows.length ? `<ul class="dd-list">${rows.join('')}</ul>` : `<p class="muted small">${ds < t0 ? 'Ese día no apuntaste ningún entreno.' : ds > wkE ? 'Tu entrenador publicará esa semana más adelante.' : 'Día de descanso 😌'}</p>`}
-        ${ds >= wkS && ds <= wkE ? '<a class="small link-a" href="#/rutina">Ver mi semana ›</a>' : ''}`;
-    };
     // ---- Estilo «Foco»: tarjeta oscura con el entreno de hoy + anillo de la semana
     const trToday = plannedOn(t0).filter(r => !doneOn(t0).some(s => s.routine_id === r.id)), trDone = doneOn(t0).length > 0;
     const trItems = trToday[0] ? await DB.list('routine_items', { eq: { routine_id: trToday[0].id }, order: ['position', 'asc'] }).catch(() => []) : [];
@@ -4889,7 +4863,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       <div data-po="coach">${coachCard(links)}</div>
       <div data-po="logros" data-logros></div>
-      <section class="card cal-card" data-po="cal"><div data-cal>${calHtml()}</div><div class="cal-day" data-cday>${loading()}</div></section>
       <div data-po="avisos"><div data-pushcard></div>
       ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></section>`).join('')}</div>
       <section class="card dm-card" data-po="registro"><h3>Registro de hoy${m.date ? ' <span class="pill green">guardado</span>' : ''}</h3>
@@ -4905,13 +4878,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
     wireCk(home);
     const fw = home.querySelector('[data-focusw]'); if (fw) fw.onclick = () => { const i = home.querySelector('[data-dm] [name=weight]'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus(); } };
-    const loadMonth = async () => { const days = monthDays(mon); evs = ((await loadEvents(c.id, days[0], days[days.length - 1]).catch(() => [])) || []).filter(e => e.visible !== false); };
-    const drawCal = () => { box.querySelector('[data-cal]').innerHTML = calHtml(); box.querySelector('[data-cday]').innerHTML = dayHtml(); wireCk(box.querySelector('[data-cday]')); };
-    box.querySelector('[data-cal]').addEventListener('click', async e => {
-      const b = e.target.closest('[data-cd]'), mv = e.target.closest('[data-cm]');
-      if (b) { sel = S.calSel = b.dataset.cd; drawCal(); }
-      if (mv) { mon = S.calFromC = addDays(mon, 28 * +mv.dataset.cm); await loadMonth(); drawCal(); }
-    });
     const fm = box.querySelector('[data-dm]');
     fm.onsubmit = async e => {
       e.preventDefault();
@@ -4933,7 +4899,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       const rb = home.querySelector('[data-refopen]'); if (rb) rb.onclick = () => JMRefer.open(c).catch(er => toast(er.message, 'err'));
     }
     await applyLayout('inicio', home);
-    await loadMonth(); drawCal();
   }
 
 
