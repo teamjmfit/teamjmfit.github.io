@@ -1972,6 +1972,25 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     });
   }
 
+  // Tras pasar una rutina a las semanas siguientes: copia también la marca de calentamiento (por linaje)
+  // y los músculos prioritarios, que propagate_routine no lleva
+  async function syncLaterWeeks(rid, week) {
+    const src = (await DB.list('routines', { eq: { id: rid } }))[0]; if (!src) return;
+    const srcIts = await DB.list('routine_items', { eq: { routine_id: rid } });
+    const ws = (await DB.list('program_weeks', { eq: { program_id: week.program_id } })).filter(w => w.week_no > week.week_no);
+    if (!ws.length) return;
+    const wIds = new Set(ws.map(w => w.id)), lk = x => String(x || '').trim().toLowerCase();
+    const rs = (await DB.list('routines', { eq: { client_id: src.client_id } })).filter(r => wIds.has(r.program_week_id) && lk(r.name) === lk(src.name) && (r.day || 0) === (src.day || 0));
+    if (!rs.length) return;
+    const its = await DB.list('routine_items', { in: { routine_id: rs.map(r => r.id) } });
+    const wu = new Map(srcIts.map(i => [i.lineage_id, i])), byName = new Map(srcIts.map(i => [lk(i.exercise_name), i]));
+    if (srcIts.length && 'warmup' in srcIts[0]) for (const i of its) {
+      const m = wu.get(i.lineage_id) || byName.get(lk(i.exercise_name));
+      if (m && !!m.warmup !== !!i.warmup) await DB.update('routine_items', i.id, { warmup: !!m.warmup });
+    }
+    if ('prio_muscles' in src) for (const r of rs) if (JSON.stringify(r.prio_muscles || []) !== JSON.stringify(src.prio_muscles || [])) await DB.update('routines', r.id, { prio_muscles: src.prio_muscles });
+  }
+
   // ----- Editar el mesociclo actual: nombre y cambio de un ejercicio en todas sus semanas (sin tocar lo ya entrenado)
   //       y, si se quiere, también en las rutinas fijas
   function askYesNo(title, html, yes, no) {
@@ -2010,7 +2029,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const nWeeks = new Set(mRoutines.map(r => r.program_week_id)).size;
     const draw = () => `<label>Nombre del mesociclo<input name="name" maxlength="80" value="${esc(prog.name)}"></label>
       <p class="muted small">${nWeeks ? `Se pueden cambiar ${nWeeks} semana${nWeeks === 1 ? '' : 's'} (la actual y las siguientes). Lo que ya ha entrenado no se toca.` : 'No quedan semanas sin entrenar en este bloque.'}</p>
-      ${groups.map(g => `<div class="card em-r"><b>${esc(g.r.name)}</b> <small class="muted">${g.r.day ? DIAS[g.r.day] : 'Día libre'}</small>
+      ${groups.map(g => `<div class="card em-r"><div class="row gap"><span class="grow"><b>${esc(g.r.name)}</b> <small class="muted">${g.r.day ? DIAS[g.r.day] : 'Día libre'}</small></span><button type="button" class="btn small" data-redit="${g.r.id}">${ic('edit')}<span>Editar rutina</span></button></div>
         <ol class="ex-list">${g.its.map(i => `<li class="row gap"><span class="grow"><b>${esc(i.exercise_name)}</b> <small class="muted">${i.sets} × ${esc(i.reps)}</small></span><button type="button" class="btn small ghost" data-swap="${i.id}">${ic('edit')}<span>Cambiar</span></button></li>`).join('') || '<li class="empty">Sin ejercicios</li>'}</ol></div>`).join('')}
       <datalist id="emlist">${exOpts}</datalist>`;
     const form = modal('Editar mesociclo', draw(), {
@@ -2021,6 +2040,89 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       }
     });
     form.classList.add('wide');
+    // Rutina completa (reps, series, calentamiento, orden…): se edita la primera semana que queda y se pasa al resto del mesociclo
+    form.querySelectorAll('[data-redit]').forEach(b => b.onclick = () => {
+      const g = groups.find(x => x.r.id === b.dataset.redit), w = wk.get(g.r.program_week_id);
+      const oldIts = g.its.map(i => Object.assign({}, i)), oldR = Object.assign({}, g.r);
+      routineEditor(c, g.r, g.its, { week: w, laterDrafts: 0, onSaved: async rid => {
+        const n = await safe(() => propagateMeso(rid, oldIts, oldR, w)).catch(() => 0);
+        if (n) toast(`Cambios pasados a ${n} semana${n > 1 ? 's' : ''} más del mesociclo`, 'ok');
+        const fx = fixedR.filter(r => lk(r.name) === lk(g.r.name) && (r.day || 0) === (g.r.day || 0))[0] || fixedR.filter(r => lk(r.name) === lk(g.r.name))[0];
+        if (fx) {
+          const a = await askYesNo('¿También en la rutina fija?', `<p>«${esc(fx.name)}» también está en las rutinas fijas de ${esc(c.name.split(' ')[0])}.</p><p class="muted small">Si dices que sí, la rutina fija queda igual que la del mesociclo (ejercicios, series, reps, calentamiento…). El próximo mesociclo que crees desde las fijas ya la llevará así.</p>`, 'Sí, también', 'No, solo el mesociclo');
+          if (a) await safe(() => propagateMeso(rid, oldIts, oldR, w, [fx]), 'Rutina fija actualizada');
+        }
+        after && after();
+        setTimeout(() => editMeso(c, prog, pweeks, allRoutines, after), 50);
+      } });
+    });
+    // Pasa a las semanas siguientes del mesociclo SOLO lo que se ha cambiado, respetando la progresión de cada semana:
+    // reps, series, RIR y carga se mueven lo mismo que en la rutina editada; el resto se copia; lo entrenado no se toca
+    async function propagateMeso(rid, oldIts, oldR, w, only = null) {
+      const newIts = await DB.list('routine_items', { eq: { routine_id: rid }, order: ['position', 'asc'] });
+      const src = (await DB.list('routines', { eq: { id: rid } }))[0] || oldR;
+      const laterW = new Map(pweeks.filter(x => x.week_no > w.week_no).map(x => [x.id, x]));
+      const rsAll = await DB.list('routines', { eq: { client_id: c.id } });
+      const targets = only || rsAll.filter(r => laterW.has(r.program_week_id) && !trainedR.has(r.id) && lk(r.name) === lk(oldR.name) && (r.day || 0) === (oldR.day || 0));
+      if (!targets.length) return 0;
+      const tItsAll = await DB.list('routine_items', { in: { routine_id: targets.map(r => r.id) } });
+      const oldBy = new Map(oldIts.map(i => [i.lineage_id, i])), newL = new Set(newIts.map(i => i.lineage_id));
+      const eff = (i, k) => (i.base && i.base[k] !== undefined && i.base[k] !== null ? i.base[k] : i[k]);
+      const rng = x => { const m = String(x || '').match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*$/); return m ? [+m[1], +(m[2] || m[1])] : null; };
+      const rl = x => Math.round(x / 0.25) * 0.25, same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      const COPY = ['exercise_id', 'exercise_name', 'media_url', 'rest_sec', 'tempo', 'notes', 'superset', 'progression', 'warmup', 'target_rpe'];
+      for (const t of targets) {
+        const wk2 = laterW.get(t.program_week_id) || {}, tIts = tItsAll.filter(i => i.routine_id === t.id);
+        const tBy = new Map(tIts.map(i => [i.lineage_id, i])), tByN = new Map(tIts.map(i => [lk(i.exercise_name), i]));
+        let added = false;
+        const hd = {}; if (src.name !== t.name) hd.name = src.name; if ((src.day || null) !== (t.day || null)) hd.day = src.day; if (!same(src.notes, t.notes)) hd.notes = src.notes;
+        if ('prio_muscles' in src && !same(src.prio_muscles, t.prio_muscles)) hd.prio_muscles = src.prio_muscles;
+        if (Object.keys(hd).length) await DB.update('routines', t.id, hd).catch(() => null);
+        for (const n of newIts) {
+          const o = oldBy.get(n.lineage_id), ti = tBy.get(n.lineage_id) || (o && tByN.get(lk(o.exercise_name)));
+          if (!ti) {   // ejercicio nuevo: se añade tal cual (en descarga se vuelve a aplicar la descarga abajo)
+            const d = { routine_id: t.id, client_id: c.id };
+            ['lineage_id', 'position', 'sets', 'reps', 'reps_min', 'reps_max', 'load', 'load_kg', 'target_rir', ...COPY].forEach(k => { if (k in n) d[k] = n[k]; });
+            d.base = null; await DB.insert('routine_items', [d]); added = true; continue;
+          }
+          const pt = {};
+          if (ti.position !== n.position) pt.position = n.position;
+          COPY.forEach(k => { if (k in n && (!o || !same(n[k], o[k])) && !same(n[k], ti[k])) pt[k] = n[k]; });
+          if (!o || !same(n.lineage_id, ti.lineage_id)) pt.lineage_id = n.lineage_id;
+          let base = ti.base ? Object.assign({}, ti.base) : null;
+          // reps: se desplaza el rango lo mismo que en la rutina editada (6-8 → 5-7 y 7-9 → 6-8)
+          if (!o || n.reps !== o.reps) {
+            const a = o && rng(o.reps), b = rng(n.reps), x = rng(ti.reps);
+            if (a && b && x) { const lo = Math.max(1, x[0] + b[0] - a[0]), hi = Math.max(lo, x[1] + b[1] - a[1]); Object.assign(pt, { reps: lo === hi ? String(lo) : lo + '-' + hi, reps_min: lo, reps_max: hi }); }
+            else Object.assign(pt, { reps: n.reps, reps_min: n.reps_min ?? null, reps_max: n.reps_max ?? null });
+          }
+          // series
+          const so = o ? eff(o, 'sets') : null, sn = eff(n, 'sets');
+          if (so == null || so !== sn) {
+            const d = so == null ? null : sn - so;
+            if (base && base.sets != null) { const nb = Math.max(1, d == null ? sn : base.sets + d); pt.sets = Math.max(1, Math.round(nb * ti.sets / base.sets)); base.sets = nb; }
+            else pt.sets = Math.max(1, d == null ? sn : ti.sets + d);
+          }
+          // RIR y carga: misma diferencia (o el valor nuevo si antes no había)
+          [['target_rir', v => Math.max(0, Math.min(5, v))], ['load_kg', v => Math.max(0, rl(v))]].forEach(([k, cl]) => {
+            const vo = o ? eff(o, k) : null, vn = eff(n, k); if (o && same(vo, vn)) return;
+            const cur = eff(ti, k), nv = vo == null || vn == null || cur == null ? vn : cl(Number(cur) + Number(vn) - Number(vo));
+            if (base && base[k] !== undefined) {
+              if (k === 'load_kg' && ti.load_kg != null && base.load_kg) pt.load_kg = nv == null ? null : rl(nv * ti.load_kg / base.load_kg);
+              else if (k === 'target_rir') pt.target_rir = nv == null ? null : Math.min(5, Math.max(nv, Number(ti.target_rir ?? nv)) );
+              else pt[k] = nv;
+              base[k] = nv;
+            } else pt[k] = nv;
+          });
+          if (base && !same(base, ti.base)) pt.base = base;
+          if (Object.keys(pt).length) await DB.update('routine_items', ti.id, pt);
+        }
+        // quitados en la rutina editada
+        for (const ti of tIts) if (oldBy.has(ti.lineage_id) && !newL.has(ti.lineage_id)) await DB.remove('routine_items', ti.id);
+        if (added && ['deload', 'intensity'].includes(wk2.kind)) await DB.rpc('set_week_kind', { p_week: wk2.id, p_kind: wk2.kind }).catch(() => null);
+      }
+      return new Set(targets.map(t => t.program_week_id)).size;
+    }
     form.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => {
       const it = mItems.find(i => i.id === b.dataset.swap), r0 = rOf.get(it.routine_id);
       swapForm(it, r0);
@@ -2597,7 +2699,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     });
   }
 
-  function routineEditor(c, r, items, { week = null, laterDrafts = 0 } = {}) {
+  function routineEditor(c, r, items, { week = null, laterDrafts = 0, onSaved = null } = {}) {
     const isNew = !r; r = r || { name: '', day: null, notes: '' };
     // En semanas de descarga / intensidad se editan los valores FIJOS (base); al guardar se vuelve a aplicar el tipo
     const adj = !!(week && (week.kind === 'deload' || week.kind === 'intensity'));
@@ -2685,6 +2787,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         sync(); prioOrder();
         const valid = rows.filter(x => (x.exercise_name || '').trim());
         const head = { name: fd.get('name').trim() || 'Rutina', day: fd.get('day') ? Number(fd.get('day')) : null, notes: fd.get('rnotes'), prio_muscles: prio };
+        let savedId = r.id;
         await safe(async () => {
           let rid = r.id;
           // sin la actualización 022 la columna no existe: se guarda igual, solo sin recordar los músculos marcados
@@ -2720,9 +2823,14 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           }
           if (news.length) await DB.insert('routine_items', news);
           if (adj) await DB.rpc('set_week_kind', { p_week: week.id, p_kind: week.kind });   // vuelve a aplicar descarga / intensidad sobre lo fijo
-          if (week && fd.get('propagate')) { const n = await DB.rpc('propagate_routine', { p_routine: rid }); if (n) toast(`Cambios aplicados a ${n} semana${n > 1 ? 's' : ''} siguiente${n > 1 ? 's' : ''}`, 'ok'); }
+          if (week && fd.get('propagate')) {
+            const n = await DB.rpc('propagate_routine', { p_routine: rid });
+            await syncLaterWeeks(rid, week).catch(e => console.warn(e));   // calentamiento y músculos prioritarios también
+            if (n) toast(`Cambios aplicados a ${n} semana${n > 1 ? 's' : ''} siguiente${n > 1 ? 's' : ''}`, 'ok');
+          }
+          savedId = rid;
         }, 'Rutina guardada');
-        render();
+        if (onSaved) await onSaved(savedId); else render();
       }
     });
     form.classList.add('rt-ed');
