@@ -720,5 +720,92 @@
     }));
   }
 
-  window.JMNutri = { planAdjust, planGroups, coachEditor, clientView, wireClient, syncFoods, loadFoods, fetchSheet, sheetIdOf };
+
+  // ------------------------------------------------------------ revisión: macros por comida y ajuste ±kcal que cambia los alimentos
+  // Devuelve false si el cliente no tiene plan por comidas (la revisión usa entonces el formulario simple de kcal/macros).
+  async function reviewPanel(c, host, opts) {
+    const { esc, toast } = U(), o0 = opts || {};
+    const st = { plans: [], blocks: [], options: [], items: [] };
+    const [pl, b, o, i] = await Promise.all([
+      DB().list('meal_plans', { eq: { client_id: c.id }, order: ['position', 'asc'] }).catch(() => []),
+      DB().list('meal_blocks', { eq: { client_id: c.id }, order: ['position', 'asc'] }).catch(() => []),
+      DB().list('meal_options', { eq: { client_id: c.id }, order: ['position', 'asc'] }).catch(() => []),
+      DB().list('option_items', { eq: { client_id: c.id }, order: ['position', 'asc'] }).catch(() => []),
+      loadFoods().catch(() => [])
+    ]);
+    st.plans = pl || []; st.blocks = b || []; st.options = o || []; st.items = i || [];
+    if (!st.items.length) return false;
+    const optsOf = bid => st.options.filter(x => x.block_id === bid).sort((a, b) => a.position - b.position || String(a.label).localeCompare(b.label));
+    const plansUsed = st.plans.filter(p => st.blocks.some(x => x.plan_id === p.id));
+    let pSel = plansUsed[0] ? plansUsed[0].id : null, pending = null;
+    const blocksOf = pid => st.blocks.filter(x => (pid ? x.plan_id === pid : true) && optsOf(x.id).length).sort((a, b) => a.position - b.position);
+    const itemsIn = items => oid => items.filter(x => x.option_id === oid).sort((a, b) => a.position - b.position);
+    const dayTot = (pid, items) => { const F = foodMap(), t = { kcal: 0, p: 0, c: 0, f: 0 }; blocksOf(pid).forEach(x => { const op = optsOf(x.id)[0]; if (!op) return; const m = sumMacros(itemsIn(items)(op.id), F); for (const k in t) t[k] += m[k]; }); return t; };
+    // simula el cambio de kcal en un plan: reparte en proporción entre comidas y cambia el alimento que más aporta en cada opción
+    const simulate = (pid, dk, move) => {
+      const items = st.items.map(x => Object.assign({}, x)), F = foodMap(), bs = blocksOf(pid);
+      const parts = move === 'both' ? [['carbs', dk / 2], ['fat', dk / 2]] : [[move, dk]];
+      parts.forEach(([macro, kc]) => {
+        const iOf = itemsIn(items), key = MAC[macro][2], mOf = op => sumMacros(iOf(op.id), F)[key];
+        const sh = bs.map(x => { const os = optsOf(x.id); return os.reduce((s, op) => s + mOf(op), 0) / (os.length || 1); }), tot = sh.reduce((s, v) => s + v, 0);
+        if (!tot) return;
+        bs.forEach((x, k) => planAdjust(optsOf(x.id), iOf, F, { macro, grams: kc / MAC[macro][1] * sh[k] / tot }).forEach(r => {
+          if (r.skip || !r.it || r.g === r.g0) return; r.it.grams = r.g; r.it.units = r.unit ? r.units : null; }));
+      });
+      const ch = items.filter(x => { const y = st.items.find(z => z.id === x.id); return y && (Number(y.grams) !== Number(x.grams) || (y.units ?? null) !== (x.units ?? null)); });
+      return { items, ch, before: dayTot(pid, st.items), after: dayTot(pid, items) };
+    };
+    const draw = () => {
+      const F = foodMap(), p = st.plans.find(x => x.id === pSel) || null, t = dayTot(pSel, st.items), iOf = itemsIn(st.items);
+      const tg = k => (p && p[k] != null && p[k] !== '' ? Number(p[k]) : null);
+      const row = (lab, v, g, u) => `<span class="rn-k"><small>${lab}</small><b>${u === 'kcal' ? r0(v) : r0(v)}${g != null ? `<em> / ${r0(g)}</em>` : ''}</b></span>`;
+      host.innerHTML = `<h3>🍽️ Nutrición <small class="muted">plan por comidas</small></h3>
+        ${plansUsed.length > 1 ? `<div class="np-opts">${plansUsed.map(x => `<button type="button" class="chip ${x.id === pSel ? 'on' : ''}" data-rp="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+        <div class="rn-tot">${row('kcal', t.kcal, tg('kcal'), 'kcal')}${row('P', t.p, tg('protein'))}${row('C', t.c, tg('carbs'))}${row('G', t.f, tg('fat'))}</div>
+        <ul class="rn-meals">${blocksOf(pSel).map(x => { const os = optsOf(x.id), m = sumMacros(iOf(os[0].id), F);
+          return `<li><span class="grow"><b>${esc(x.name)}</b><small>${os.length > 1 ? os.length + ' opciones · ' : ''}${iOf(os[0].id).map(it => esc(it.food_name || '')).filter(Boolean).slice(0, 3).join(', ')}</small></span><span class="rn-m"><b>${r0(m.kcal)}</b> kcal<small>P ${r0(m.p)} · C ${r0(m.c)} · G ${r0(m.f)}</small></span></li>`; }).join('')}</ul>
+        <div class="rc-kcal">${[-200, -100, 100, 200].map(v => `<button type="button" class="btn small" data-rk="${v}">${v > 0 ? '+' : '−'}${Math.abs(v)}</button>`).join('')}</div>
+        <label class="rc-move">Las kcal salen / entran de<select name="move" data-rmove><option value="carbs">hidratos</option><option value="fat">grasas</option><option value="both">hidratos y grasas</option><option value="protein">proteína</option></select></label>
+        <div data-rprev></div>
+        <a class="small link-a" href="#/cliente/${c.id}/nutricion">Plan de comidas completo ›</a>`;
+      const mv = host.querySelector('[data-rmove]'); mv.value = (pending && pending.move) || o0.move || 'carbs';
+      host.querySelectorAll('[data-rp]').forEach(x => x.onclick = () => { pSel = x.dataset.rp; pending = null; draw(); });
+      host.querySelectorAll('[data-rk]').forEach(x => x.onclick = () => { const dk = (pending && pending.move === mv.value ? pending.dk : 0) + Number(x.dataset.rk); pending = { dk, move: mv.value }; drawPrev(); });
+      mv.onchange = () => { if (pending) { pending.move = mv.value; drawPrev(); } };
+      if (pending) drawPrev();
+    };
+    const drawPrev = () => {
+      const box = host.querySelector('[data-rprev]');
+      if (!pending || !pending.dk) { pending = null; box.innerHTML = ''; return; }
+      const sim = simulate(pSel, pending.dk, pending.move), F = foodMap();
+      const opName = id => { const op = st.options.find(x => x.id === id), bl = op && st.blocks.find(x => x.id === op.block_id); return bl ? bl.name + (optsOf(bl.id).length > 1 ? ' · opción ' + op.label : '') : ''; };
+      box.innerHTML = `<div class="rn-prev"><p><b>${pending.dk > 0 ? '+' : '−'}${Math.abs(pending.dk)} kcal</b> → el día queda en <b>${r0(sim.after.kcal)} kcal</b> (P ${r0(sim.after.p)} · C ${r0(sim.after.c)} · G ${r0(sim.after.f)})</p>
+        ${sim.ch.length ? `<ul class="list">${sim.ch.map(x => { const y = st.items.find(z => z.id === x.id), f = F.get(x.food_id), u = x.units != null && f && f.unit_g;
+          return `<li><span class="grow">${esc(x.food_name || (f && f.name) || '')}<small>${esc(opName(x.option_id))}</small></span><b>${u ? `${f1(y.units)} → ${f1(x.units)} ${esc(f.unit_name || 'ud.')}` : `${r0(y.grams)} → ${r0(x.grams)} g`}</b></li>`; }).join('')}</ul>`
+          : '<p class="muted small">No hay alimentos de ese macro que cambiar en las comidas.</p>'}
+        <p class="muted small">Se cambian las cantidades en todas las opciones de cada comida y se actualizan los objetivos del plan.</p>
+        <div class="row gap"><button type="button" class="btn small ghost" data-rx>Cancelar</button><span class="grow"></span><button type="button" class="btn small primary" data-ra>Aplicar cambios</button></div></div>`;
+      box.querySelector('[data-rx]').onclick = () => { pending = null; draw(); };
+      box.querySelector('[data-ra]').onclick = async ev => {
+        ev.target.disabled = true;
+        try {
+          for (const x of sim.ch) await DB().update('option_items', x.id, { grams: x.grams, units: x.units ?? null });
+          st.items = sim.items;
+          const p = st.plans.find(x => x.id === pSel), dk = pending.dk, mvK = pending.move, R = v => Math.round(v);
+          if (p) {
+            const patch = { kcal: p.kcal != null ? R(Number(p.kcal) + dk) : R(sim.after.kcal) };
+            if (mvK === 'both') { if (p.carbs != null) patch.carbs = R(Number(p.carbs) + dk / 8); if (p.fat != null) patch.fat = R(Number(p.fat) + dk / 18); }
+            else if (p[mvK] != null) patch[mvK] = R(Number(p[mvK]) + dk / MAC[mvK][1]);
+            await DB().update('meal_plans', p.id, patch); Object.assign(p, patch);
+          }
+          if (o0.onApplied) await o0.onApplied({ dk, move: mvK, after: sim.after });
+          toast(`Plan ajustado (${dk > 0 ? '+' : '−'}${Math.abs(dk)} kcal): ${sim.ch.length} alimento${sim.ch.length === 1 ? '' : 's'} cambiado${sim.ch.length === 1 ? '' : 's'}`, 'ok');
+          pending = null; draw();
+        } catch (e) { console.error(e); toast('Error: ' + e.message, 'err'); ev.target.disabled = false; }
+      };
+    };
+    draw();
+    return true;
+  }
+  window.JMNutri = { reviewPanel, planAdjust, planGroups, coachEditor, clientView, wireClient, syncFoods, loadFoods, fetchSheet, sheetIdOf };
 })();
