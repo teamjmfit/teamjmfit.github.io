@@ -4009,9 +4009,23 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       { name: 'Carrera continua', day: 3, items: [TPLN('Carrera continua suave', 1, '30-40 min', 0, null, 'Ritmo cómodo, que puedas hablar.')] },
       { name: 'Circuito Hyrox', day: 5, notes: '3 rondas a ritmo controlado.', items: [TPLN('Carrera 500 m', 3, '500 m', 0, null, '', 'A'), TPLN('SkiErg', 3, '250 m', 0, null, '', 'A'), TPLN('Burpee con salto largo', 3, '8', 0, null, '', 'A'), TPLN('Remo ergómetro', 3, '250 m', 120, null, 'Descanso 2 min al acabar la ronda.', 'A')] }] }
   ];
+  if (window.JMFIT_SENIOR) TEMPLATE_PRESETS.push(...window.JMFIT_SENIOR.presets);   // +50 años (mayores.js)
+  // Ejercicios de las plantillas que aún no están en el catálogo: se crean con su grupo (escrito como ya exista), material y perfil
+  async function ensureTplExercises(names) {
+    const cat = (window.JMFIT_SENIOR && window.JMFIT_SENIOR.catalog) || [], nk = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const have = new Set(S.exercises.map(e => nk(e.name)));
+    const parts = new Map(); S.exercises.forEach(e => String(e.muscle || '').split('/').forEach(m => { m = m.trim(); if (m && !parts.has(nk(m))) parts.set(nk(m), m); }));
+    const todo = cat.filter(([n]) => names.has(nk(n)) && !have.has(nk(n)));
+    for (const [name, muscle, equipment, profile] of todo) {
+      const d = { name, muscle: muscle.split('/').map(m => parts.get(nk(m)) || m.trim()).join(' / '), equipment, media_url: '', notes: '' };
+      const [e] = await DB.insert('exercises', Object.assign({}, d, profile ? { profile } : {})).catch(er => { if (/profile/.test(er && er.message || '')) return DB.insert('exercises', d); throw er; });
+      if (e) S.exercises.push(e);
+    }
+  }
   const tplEmail = () => `plantilla-${crypto.randomUUID ? crypto.randomUUID().slice(0, 12) : Date.now()}@plantillas.invalid`;
   async function createTemplate(name, notes, routines) {
     if (!S.exercises.length) await loadExercises().catch(() => []);
+    await ensureTplExercises(new Set((routines || []).flatMap(r => r.items.map(i => String(i.exercise_name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()))));
     const [c] = await DB.insert('clients', { name, email: tplEmail(), notes: notes || null, active: false, is_template: true });
     for (const [pos, r] of (routines || []).entries()) {
       const [nr] = await DB.insert('routines', { client_id: c.id, name: r.name, day: r.day || null, position: pos, notes: r.notes || '' });
