@@ -15,6 +15,16 @@
   const nl2br = v => esc(v).replace(/\n/g, '<br>');
   const num = v => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
   // RIR pautado «al fallo»: target_rir 0 + progression.fail (el entrenador lo elige en Intensidad)
+  // Calentamiento / cardio / movilidad: no cuenta para mejoras ni estancamientos (migración 049: routine_items.warmup)
+  const WARM_RX = /\b(cinta|caminar|andar|bici(cleta)?( est[aá]tica)?|el[ií]ptica|calentamiento|movilidad|cardio|comba|remo ergo|ergómetro|activaci[oó]n|estiramiento|escaladora|stepper|assault|air ?bike)\b/i;
+  const isWarm = (it, exs) => { if (!it) return false; if (it.warmup) return true; const n = String(it.exercise_name || it.name || '');
+    const e = (exs || S.exercises || []).find(x => String(x.name).toLowerCase() === n.trim().toLowerCase()); return /^(movilidad|calentamiento|cardio|estiramiento)$/i.test((e && e.muscle) || '') || WARM_RX.test(n); };
+  window.JMWarm = isWarm;
+  // Mesociclo de una fecha: inicio del bloque (programa) y semanas de descarga, para comparar solo dentro del bloque
+  const mesoAt = (weeks, end) => { const wk = (weeks || []).find(w => w.start_date <= end && addDays(w.start_date, 6) >= end); if (!wk) return null;
+    const ws = weeks.filter(w => w.program_id === wk.program_id);
+    return { start: ws.map(w => w.start_date).sort()[0], deload: wk.kind === 'deload', dl: ws.filter(w => w.kind === 'deload').map(w => [w.start_date, addDays(w.start_date, 6)]) }; };
+  const warmFn = items => n => isWarm({ exercise_name: n, warmup: (items || []).some(i => i.warmup && String(i.exercise_name).toLowerCase() === String(n).toLowerCase()) });
   const isFailT = i => i && Number(i.target_rir) === 0 && i.target_rir !== null && i.target_rir !== '' && !!(i.progression && i.progression.fail);
   // Variables de entrenamiento: texto corto "60 kg · RIR 2 · tempo 3-1-1-0" (o el texto libre antiguo)
   const loadLabel = i => {
@@ -1015,7 +1025,7 @@
     const [daily, cks, fb, pws, progs, routines, stag] = await Promise.all([
       opt(DB.list('daily_metrics', { gte: { date: day(d14) }, order: ['date', 'desc'], limit: 3000 })), opt(DB.list('checkins', { gte: { created_at: ago(21) }, order: ['created_at', 'desc'], limit: 500 })),
       opt(DB.list('workout_feedback', { gte: { created_at: ago(8) }, order: ['created_at', 'desc'], limit: 500 })), opt(DB.list('program_weeks', { gte: { start_date: day(ago(56)) }, order: ['start_date', 'desc'], limit: 1000 })),
-      opt(DB.list('programs')), opt(DB.list('routines', { notNull: ['day'], limit: 3000 })), opt(DB.rpc('stagnation_alerts'))
+      opt(DB.list('programs')), opt(DB.list('routines', { notNull: ['day'], limit: 3000 })), opt(DB.rpc('stagnation_alerts').then(r => (r || []).filter(x => !isWarm({ exercise_name: x.exercise_name }))))
     ]);
     const mon = mondayOf(td), dow = (new Date(td + 'T12:00:00').getDay() + 6) % 7 + 1;   // 1 lunes … 7 domingo
     const actP = new Set(progs.filter(p => p.status !== 'archived').map(p => p.id));
@@ -1071,7 +1081,7 @@
 
   // Inicio del entrenador: comentarios y cambios de ejercicio, metas por estructurar y estancamientos
   async function trainAlerts(stack) {
-    const [fb, stag] = await Promise.all([DB.list('workout_feedback', { order: ['created_at', 'desc'], limit: 60 }).catch(() => null), DB.rpc('stagnation_alerts').catch(() => null)]);
+    const [fb, stag] = await Promise.all([DB.list('workout_feedback', { order: ['created_at', 'desc'], limit: 60 }).catch(() => null), DB.rpc('stagnation_alerts').then(r => (r || []).filter(x => !isWarm({ exercise_name: x.exercise_name }))).catch(() => null)]);
     if (!document.body.contains(stack)) return;
     const cs = S.clients || [], name = id => (byId(cs, id) || {}).name || 'Cliente';
     const un = (fb || []).filter(x => !x.seen_at), reqs = cs.filter(c => c.active && c.goal_request);
@@ -1599,6 +1609,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const pwPrev = view ? pweeks.find(w => w.week_no === view.week_no - 1) : null;
     const needIds = routines.map(r => r.id).concat(pwPrev ? allRoutines.filter(r => r.program_week_id === pwPrev.id).map(r => r.id) : []);
     const items = needIds.length ? await DB.list('routine_items', { in: { routine_id: needIds }, order: ['position', 'asc'] }) : [];
+    if (items.length) S.wuOk = 'warmup' in items[0];
     const live = currentWeek(pweeks, prog ? [prog] : []);
     const laterDrafts = view ? pweeks.filter(w => w.week_no > view.week_no).length : 0;
     const lastW = pweeks[pweeks.length - 1];
@@ -1642,6 +1653,17 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           <ol class="ex-list">${its.map(i => `<li><b>${esc(i.exercise_name)}</b><span>${i.sets} × ${esc(i.reps)}${loadLabel(i) ? ' · ' + esc(loadLabel(i)) : ''} · ${i.rest_sec}" desc.${progKey(i.progression) !== 'none' ? ' · ↑ ' + esc((PROG_RULES.find(p => p[0] === progKey(i.progression)) || [0, progKey(i.progression)])[1]) : ''}${schemeLabel(i.progression) ? ' · ' + esc(schemeLabel(i.progression)) : ''}</span>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</li>`).join('') || '<li class="empty">Sin ejercicios todavía</li>'}</ol>
         </details>`;
       }).join('') || `<p class="empty">${view ? 'Esta semana no tiene rutinas.' : 'Este cliente aún no tiene rutinas. Crea la primera.'}</p>`}</div>`;
+    // Rutinas y ejercicios que ha creado el propio cliente (modo libre): siempre visibles para el entrenador
+    const mine = allRoutines.filter(r => r.by_client && !routines.includes(r));
+    if (!c.is_template && mine.length) {
+      const its0 = await DB.list('routine_items', { in: { routine_id: mine.map(r => r.id) }, order: ['position', 'asc'] }).catch(() => []);
+      const lib = new Set(S.exercises.map(e => String(e.name).toLowerCase())), nuevos = [...new Set(its0.map(i => i.exercise_name).filter(n => n && !lib.has(String(n).toLowerCase())))];
+      box.insertAdjacentHTML('beforeend', `<section class="card free-coach"><h3>🧩 Creado por ${esc(c.name.split(' ')[0])} <small class="muted">· modo libre</small></h3>
+        ${nuevos.length ? `<p class="small"><b>Ejercicios nuevos</b> (no están en tu catálogo): ${nuevos.map(n => `<span class="pill">${esc(n)}</span>`).join(' ')}</p>` : ''}
+        ${mine.map(r => { const its = its0.filter(i => i.routine_id === r.id); return `<details class="r-fold"><summary><div class="grow"><b>${esc(r.name)}</b><small>${r.day ? DIAS[r.day] : 'Día libre'} · ${its.length} ejercicio${its.length === 1 ? '' : 's'}</small></div><button type="button" class="btn small" data-edit="${r.id}">${ic('edit')}<span>Editar</span></button></summary>
+          <ol class="ex-list">${its.map(i => `<li><b>${esc(i.exercise_name)}</b><span>${i.sets} × ${esc(i.reps)}${i.target_rir != null ? ' · RIR ' + (isFailT(i) ? 'F' : esc(i.target_rir)) : ''} · ${i.rest_sec}" desc.</span></li>`).join('')}</ol></details>`; }).join('')}</section>`);
+      box.querySelectorAll('.free-coach [data-edit]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const r = mine.find(x => x.id === b.dataset.edit); routineEditor(c, r, its0.filter(i => i.routine_id === r.id), {}); }));
+    }
     const opts = { week: view, laterDrafts };
     // rutinas plegadas: se recuerda cuáles abriste (por nombre, así sigue igual al cambiar de semana)
     S.rOpen = S.rOpen || new Set();
@@ -1651,7 +1673,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     });
     box.querySelectorAll('[data-ropen]').forEach(b => b.onclick = () => box.querySelectorAll('details.r-fold').forEach(d => { d.open = b.dataset.ropen === '1'; }));
     box.querySelector('[data-add]').onclick = () => routineEditor(c, null, [], opts);
-    box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const r = byId(routines, b.dataset.edit); routineEditor(c, r, items.filter(i => i.routine_id === r.id), opts); });
+    box.querySelectorAll('.routines [data-edit]').forEach(b => b.onclick = () => { const r = byId(routines, b.dataset.edit); routineEditor(c, r, items.filter(i => i.routine_id === r.id), opts); });
     box.querySelectorAll('[data-dup]').forEach(b => b.onclick = () => duplicateRoutines(c, [byId(routines, b.dataset.dup)], items));
     const ca = box.querySelector('[data-copyall]'); if (ca) ca.onclick = () => copyPlanFrom(c);
     const st = box.querySelector('[data-savetpl]'); if (st) st.onclick = () => saveAsTemplate(c, routines, items);
@@ -2459,7 +2481,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const rows = items.map(i => { const x = Object.assign({}, i); if (adj && x.base) { const b = x.base; if (b.sets != null) x.sets = b.sets; x.target_rir = b.target_rir ?? null; if (b.load_kg !== undefined) x.load_kg = b.load_kg; } return legacyLoad(x); });
     rows.forEach(i => { i.prog = progKey(i.progression); i.scheme = schemeKey(i.progression); });
     const intensOf = i => isFailT(i) ? 'rir:F' : i.target_rir != null && i.target_rir !== '' ? 'rir:' + Number(i.target_rir) : i.target_rpe != null && i.target_rpe !== '' ? 'rpe:' + Number(i.target_rpe) : '';
-    rows.forEach(i => { i.intens = intensOf(i); });
+    rows.forEach(i => { i.intens = intensOf(i); i.wu = !!i.warmup; });
+    if (items.length) S.wuOk = 'warmup' in items[0];
     const INTENS = [['', '—'], ['rir:F', 'Al fallo'], ...[0, 1, 2, 3, 4, 5].map(v => ['rir:' + v, 'RIR ' + v]), ...[6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(v => ['rpe:' + v, 'RPE ' + fmtKg(v)])];
     const exOpts = S.exercises.map(e => `<option value="${esc(e.name)}">${esc(e.muscle || '')}</option>`).join('');
     let H = null;   // marcas anteriores del cliente (se cargan al abrir)
@@ -2516,6 +2539,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           <label>Descanso (s)<input name="rest" type="number" min="0" step="15" value="${i.rest_sec != null ? i.rest_sec : 90}"></label>
           <label>Tipo de serie<select name="scheme">${SET_SCHEMES.map(([v, l]) => `<option value="${v}" ${v === (i.scheme || 'straight') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label>Progresión<select name="prog">${(PROG_RULES.some(p => p[0] === i.prog) ? PROG_RULES : [...PROG_RULES, [i.prog, i.prog]]).map(([v, l]) => `<option value="${v}" ${v === (i.prog || 'none') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          ${S.wuOk ? `<label class="check wu-chk" title="No cuenta para mejoras ni estancamientos"><input type="checkbox" name="wu" ${i.wu ? 'checked' : ''}> Calentamiento / cardio</label>` : ''}
           <label>Superserie<select name="ss" title="Los ejercicios con la misma letra se hacen seguidos, sin descanso entre ellos">${['', 'A', 'B', 'C', 'D', 'E', 'F'].map(v => `<option value="${v}" ${v === (i.superset || '') ? 'selected' : ''}>${v ? 'Superserie ' + v : 'No'}</option>`).join('')}</select></label>
         </div><details class="eh-d"><summary>Vídeo${histHtml(i.exercise_name) ? ', historial y progresión' : ''}${i.media_url ? ' · 🎬' : ''}</summary>
           <div class="eh-mgrid"><div class="eh-mprev" data-emprev></div><div><label class="eh-media">Vídeo o foto (enlace, opcional)<input name="media" value="${esc(i.media_url || '')}" placeholder="https://youtube.com/…"></label>${histHtml(i.exercise_name)}</div></div></details></div>`;
@@ -2558,6 +2582,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
               load_kg: num(x.load_kg), target_rir: kind === 'rir' ? (val === 'F' ? 0 : Number(val)) : null, target_rpe: kind === 'rpe' ? Number(val) : null,
               tempo: /^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/.test(tempo) ? tempo : null, progression: Object.assign(progVal(x.prog), schemeVal(x.scheme) ? { scheme: schemeVal(x.scheme) } : {}, kind === 'rir' && val === 'F' ? { fail: true } : {}), ...repsRange(x.reps)
             };
+            if (S.wuOk) d.warmup = !!x.wu;
             d.load = loadLabel(d); // texto resumen para versiones antiguas de la app
             return d;
           };
@@ -2607,6 +2632,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       box.querySelectorAll('.ex-row').forEach(el => {
         const i = rows[+el.dataset.idx]; const v = n => el.querySelector(`[name=${n}]`).value;
         Object.assign(i, { exercise_name: v('ex'), sets: v('sets'), reps: v('reps'), load_kg: v('kg'), intens: v('int'), tempo: v('tempo'), rest_sec: v('rest'), notes: v('notes'), media_url: v('media'), prog: v('prog'), scheme: v('scheme'), superset: v('ss') || null });
+        const wu = el.querySelector('[name=wu]'); if (wu) i.wu = wu.checked;
       });
     }
     const pbox = form.querySelector('[data-prioms]');
@@ -3010,7 +3036,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const dlW = pweeks.filter(w => w.kind === 'deload'), isDl = iso => { const d = String(iso || '').slice(0, 10); return dlW.some(w => d >= w.start_date && d <= addDays(w.start_date, 6)); };
     const dlSid = new Set(sessions.filter(x => isDl(x.started_at)).map(x => x.id));
     const H = exHistory(logs.filter(l => !dlSid.has(l.session_id)), sessions);
-    const perf = Object.entries(H).map(([k, h]) => ({ name: (logs.find(l => String(l.exercise_name).trim().toLowerCase() === k) || {}).exercise_name || k, h, st: stallOf(h), lastDate: h[h.length - 1].date }))
+    const perf = Object.entries(H).filter(([k]) => !isWarm({ exercise_name: k })).map(([k, h]) => ({ name: (logs.find(l => String(l.exercise_name).trim().toLowerCase() === k) || {}).exercise_name || k, h, st: stallOf(h), lastDate: h[h.length - 1].date }))
       .sort((a, b) => String(b.lastDate).localeCompare(String(a.lastDate))).slice(0, 14);
     const chg4 = h => { const cut = Date.now() - 28 * 864e5; const old = h.filter(x => new Date(x.date) <= cut).pop() || h[0]; const lst = h[h.length - 1]; return old && lst !== old && old.e1 ? (lst.e1 - old.e1) / old.e1 * 100 : null; };
     const done = sessions.filter(s => s.finished_at);
@@ -3542,7 +3568,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         const rts = await DB.list('routines', { eq: { client_id: cid } }).catch(() => []);
         const ids = rts.filter(r => (wk ? r.program_week_id === wk.id : !r.program_week_id)).map(r => r.id);
         const items = ids.length ? await DB.list('routine_items', { in: { routine_id: ids } }).catch(() => []) : [];
-        const res = JMAnalysis.run({ client: c, checkin: k, checkins, sessions, logs, items });
+        const res = JMAnalysis.run({ client: c, checkin: k, checkins, sessions, logs, items, meso: mesoAt(weeks, end), warm: warmFn(items) });
         const row = { checkin_id: k.id, client_id: cid, light: res.light, rules_v: res.v, result: res };
         if (asCoach) DB.upsert('checkin_analysis', row, 'checkin_id').catch(e => console.warn('checkin_analysis', e));   // sin la 026 se ve igual, sin guardarse
         return res;
@@ -4087,7 +4113,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const rts = await DB.list('routines', { eq: { client_id: cid } }).catch(() => []);
     const ids = rts.filter(r => (wk ? r.program_week_id === wk.id : !r.program_week_id)).map(r => r.id);
     const items = ids.length ? await DB.list('routine_items', { in: { routine_id: ids } }).catch(() => []) : [];
-    const a = JMAnalysis.run({ client: c, checkin: k, checkins, sessions, logs, items });
+    const a = JMAnalysis.run({ client: c, checkin: k, checkins, sessions, logs, items, meso: mesoAt(weeks, end), warm: warmFn(items) });
     const row = p => `<li><span class="grow">${esc(p.ex)}<small>1RM est. ${f(p.now)} kg${p.before != null ? ` · antes ${f(p.before)}` : ''}</small></span><span class="an-st ${p.status === 'mejora' ? 'up' : p.status === 'baja' ? 'down' : 'stall'}">${p.status === 'mejora' ? '▲ +' + f(p.delta) + ' %' : p.status === 'baja' ? '▼ ' + f(p.delta) + ' %' : '⏸ estancado'}</span></li>`;
     const up = a.perf.filter(p => p.status === 'mejora'), down = a.perf.filter(p => p.status === 'baja'), stall = a.perf.filter(p => p.status === 'estancado');
     // otras señales de entreno que han ido a peor
@@ -4102,11 +4128,12 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (a.adh.pct != null && a.adh.pct >= 90) good.push(`Cumplimiento ${a.adh.pct} % de las series pautadas`);
     if (!a.perf.length && !a.adh.sessions) return `<h3>📈 Entreno de la semana</h3><p class="empty">No hay entrenos registrados en los 7 días hasta ${esc(fmtDate(end, { day: 'numeric', month: 'short' }))}.</p>`;
     return `<h3>📈 Entreno de la semana <small class="muted">${esc(a.week.start.split('-').reverse().slice(0, 2).join('/'))} – ${esc(a.week.end.split('-').reverse().slice(0, 2).join('/'))}</small></h3>
+      <p class="muted small">${a.meso ? `Comparado con su mejor marca dentro de este mesociclo (desde el ${esc(fmtDate(a.meso.start, { day: 'numeric', month: 'short' }))}), sin contar semanas de descarga ni calentamientos.${a.meso.deload ? ' <b>Esta semana es de descarga</b>: bajar carga es lo normal.' : ''}` : 'Comparado con su mejor marca de las 4 semanas anteriores (sin mesociclo activo). No cuenta calentamientos ni cardio.'}</p>
       <h4 class="an-good">💪 Ha mejorado</h4>
       ${up.length || good.length ? `<ul class="list">${up.map(row).join('')}${good.map(t => `<li><span class="grow">${esc(t)}</span></li>`).join('')}</ul>` : '<p class="muted small">Ninguna marca superada esta semana.</p>'}
       <h4 class="an-watch">👀 Ha empeorado o hay que vigilar</h4>
       ${down.length || stall.length || bad.length ? `<ul class="list">${down.map(row).join('')}${stall.map(row).join('')}${bad.map(t => `<li><span class="grow">${esc(t)}</span></li>`).join('')}</ul>` : '<p class="muted small">Nada que haya ido a peor. 👌</p>'}
-      <p class="muted small">1RM estimado frente a su mejor marca de las 4 semanas anteriores (cambio real: +2,5 % / −3 %). Estancado = 3 semanas sin superarse.</p>`;
+      <p class="muted small">Mejora = +2,5 % o más de 1RM estimado; baja = −3 % o más. Estancado = 3 semanas sin superarse dentro del mismo bloque.</p>`;
   }
 
   // ---------- Centro de revisión: el check-in, sus datos y los ajustes (nutrición, ejercicios, notas) en una sola pantalla
@@ -4191,7 +4218,14 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         drawNut(Object.assign({}, pl, d));
       };
     };
-    drawNut(p0);
+    // Con plan por comidas: macros de cada comida y el ±kcal cambia de verdad las cantidades (y los objetivos)
+    const hasMeals = window.JMNutri && JMNutri.reviewPanel ? await JMNutri.reviewPanel(c, nut, {
+      onApplied: async ({ dk, move }) => { if (!plan || plan.kcal == null) return; const d = { client_id: c.id, kcal: Math.max(0, Number(plan.kcal) + dk), updated_at: new Date().toISOString() };
+        if (move === 'both') { if (plan.carbs != null) d.carbs = Math.round(Number(plan.carbs) + dk / 8); if (plan.fat != null) d.fat = Math.round(Number(plan.fat) + dk / 18); }
+        else if (plan[move] != null) d[move] = Math.round(Number(plan[move]) + dk / (move === 'fat' ? 9 : 4));
+        await DB.upsert('nutrition_plans', d, 'client_id').catch(() => {}); Object.assign(plan, d); }
+    }).catch(e => { console.warn('nutrición revisión', e); return false; }) : false;
+    if (!hasMeals) drawNut(p0);
 
     // Ejercicios: cambiar uno por otro (alternativas del catálogo o cualquiera), en esta semana y las siguientes del mesociclo
     const exBox = box.querySelector('[data-ex]');
@@ -4849,11 +4883,28 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const trItems = trToday[0] ? await DB.list('routine_items', { eq: { routine_id: trToday[0].id }, order: ['position', 'asc'] }).catch(() => []) : [];
     let wkPl = 0, wkDn = 0; for (let i = 0; i < 7; i++) { const ds = addDays(wkS, i); wkDn += doneOn(ds).length; wkPl += plannedOn(ds).length; }
     const wkTot = Math.max(wkPl + wkDn, wkDn, 1), CR = 2 * Math.PI * 40;
-    const hero = pending ? '' : trToday[0] ? `<section class="fh-hero"><div class="k">Hoy te toca</div><h2>${esc(trToday[0].name)}</h2>
-        <ul>${trItems.slice(0, 5).map((i, n) => `<li><i>${n + 1}</i><span>${esc(i.exercise_name)}</span></li>`).join('')}${trItems.length > 5 ? `<li><i>+</i><span>${trItems.length - 5} más</span></li>` : ''}</ul>
-        <a class="go" href="#/entreno/${esc(trToday[0].id)}">${ic('play')} Empezar entreno</a></section>`
-      : trDone ? '<section class="fh-hero done"><div class="k">Hoy</div><h2>¡Entreno hecho!</h2></section>'
-      : '<section class="fh-hero off"><div class="k">Hoy</div><h2>Descanso</h2><p class="muted small" style="margin:0">Hoy no te toca entrenar. Recupera, come bien y duerme.</p></section>';
+    const minsH = its => Math.round(its.reduce((s, x) => s + x.sets * (45 + (x.rest_sec || 0)), 0) / 60);
+    const nextR = (() => { for (let k = 1; k <= 7; k++) { const p = plannedOn(addDays(t0, k)); if (p.length) return { r: p[0], ds: addDays(t0, k) }; } return null; })();
+    // Tarjeta de hoy: la misma que en «Mi rutina» (negra con dorado)
+    const hero = pending ? '' : trToday[0] ? `<section class="hero-ink"><div class="hx-top"><small>Hoy · ${esc(DIAS[d])}</small></div>
+        <h2>${esc(trToday[0].name)}</h2>
+        <div class="hx-meta"><span>${ic('dumbbell', 'xs')} ${trItems.length} ejercicios</span><span>${ic('clock', 'xs')} ~${minsH(trItems)} min</span>${cw ? `<span>${esc(weekLabel(cw))}</span>` : ''}</div>
+        ${trItems.length ? `<details class="hx-list"><summary>Ver ejercicios</summary><ol>${trItems.map(x => `<li class="${x.superset ? 'ss ss-' + esc(x.superset) : ''}"><b>${x.superset ? `<small class="ss-mini">${esc(x.superset)}</small> ` : ''}${esc(x.exercise_name)}</b><span>${x.sets}×${esc(x.reps)}</span></li>`).join('')}</ol></details>` : ''}
+        <a class="btn primary big block" href="#/entreno/${esc(trToday[0].id)}">${ic('play')} Empezar entreno</a></section>`
+      : trDone ? `<section class="hero-ink done"><div class="hx-top"><small>Hoy · ${esc(DIAS[d])}</small><span class="pill green">Hecho ✓</span></div><h2>¡Entreno hecho! 💪</h2><p>Buen trabajo. Ahora toca recuperar: come bien y duerme.</p></section>`
+      : `<section class="hero-ink day-off"><div class="hx-top"><small>Hoy · ${esc(DIAS[d])}</small></div><h2>Día de descanso 😌</h2><p>${nextR ? `Tu próximo entreno es <b>${esc(nextR.r.name)}</b> el ${esc(DIAS[((new Date(nextR.ds + 'T12:00:00').getDay() + 6) % 7) + 1].toLowerCase())}.` : 'Recupera, come bien y duerme.'}</p></section>`;
+    // Registro de esta semana: peso medio (vs la semana pasada), sueño y pasos
+    const dmW = await DB.list('daily_metrics', { eq: { client_id: c.id }, gte: { date: addDays(wkS, -7) }, order: ['date', 'asc'] }).catch(() => []) || [];
+    const avgOf = (xs, k) => { const v = xs.map(x => x[k]).filter(x => x != null && x !== '').map(Number); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const thisW = dmW.filter(x => x.date >= wkS && x.date <= t0), lastW = dmW.filter(x => x.date < wkS);
+    const aW = avgOf(thisW, 'weight'), aW0 = avgOf(lastW, 'weight'), aS = avgOf(thisW, 'sleep_h'), aP = avgOf(thisW, 'steps');
+    const dW = aW != null && aW0 != null ? Math.round((aW - aW0) * 10) / 10 : null;
+    const dots = [0, 1, 2, 3, 4, 5, 6].map(k => { const ds = addDays(wkS, k), x = dmW.find(y => y.date === ds); return `<i class="${x && x.weight != null ? 'w' : ''} ${x && x.sleep_h != null ? 's' : ''} ${ds === t0 ? 'hoy' : ''} ${ds > t0 ? 'fut' : ''}" title="${esc(DIAS[k + 1])}"><small>${DIAS_C[k + 1]}</small></i>`; }).join('');
+    const weekReg = `<section class="card wr-card"><div class="row"><h3 class="grow">Registro de esta semana</h3><small class="muted">${thisW.filter(x => x.weight != null).length}/${d} días con peso</small></div>
+      <div class="wr-tiles"><div><small>Peso medio</small><b>${aW != null ? esc(fmtKg(Math.round(aW * 10) / 10)) : '–'}<em> kg</em></b><span class="${dW == null ? '' : dW > 0 ? 'up' : dW < 0 ? 'dn' : ''}">${dW == null ? (aW != null ? 'sin semana anterior' : 'apunta tu peso') : (dW > 0 ? '+' : '') + esc(fmtKg(dW)) + ' kg vs sem. pasada'}</span></div>
+        <div><small>Sueño medio</small><b>${aS != null ? esc(fmtKg(Math.round(aS * 10) / 10)) : '–'}<em> h</em></b><span>${aS == null ? 'apunta tus horas' : aS >= 7 ? 'bien 👍' : 'intenta llegar a 7 h'}</span></div>
+        <div><small>Pasos medios</small><b>${aP != null ? Math.round(aP).toLocaleString('es-ES') : '–'}</b><span>al día</span></div></div>
+      <div class="wr-dots">${dots}</div></section>`;
     // cumplimiento del mes: entrenos hechos / pautados desde el día 1 hasta hoy
     const m1 = t0.slice(0, 8) + '01'; let moPl = 0; for (let ds = m1; ds <= t0; ds = addDays(ds, 1)) moPl += plannedOn(ds).length;
     const moDn = done.filter(s => String(s.started_at).slice(0, 10) >= m1).length, moPct = moPl ? Math.min(100, Math.round(moDn / moPl * 100)) : null;
@@ -4869,6 +4920,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${hero}${rings}
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       ${regHtml}
+      ${weekReg}
       <div data-po="avisos"><div data-pushcard></div>
       ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></section>`).join('')}</div>
     </div>`;
@@ -4892,12 +4944,38 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     });
     wireInstall(box); wirePushCard(box, false);
     askBasics(c);
+    dailyPrompt(c, m, t0);
     if (!S.viewAs && HEALTH_ON) homeHealthNotice(home).catch(er => console.warn('salud', er));
     home.insertAdjacentHTML('beforeend', '<div data-po="novedades" data-posts></div>');
     await homePosts(home).catch(er => console.warn('píldoras', er));
     await applyLayout('inicio', home);
   }
 
+
+  // Al abrir la app: ventana para apuntar el peso y el sueño de hoy (una vez al día, si falta alguno)
+  function dailyPrompt(c, m, t0) {
+    if (S.viewAs || isSimple(c) || (m.weight != null && m.sleep_h != null)) return;
+    const K = 'jmfit-dp-' + c.id; try { if (localStorage.getItem(K) === t0) return; } catch (e) { /* sin almacenamiento */ }
+    setTimeout(() => {
+      if (document.querySelector('.modal-back') || !$app.querySelector('.c-home.h2')) return;   // otra ventana abierta o ya no está en Inicio
+      try { localStorage.setItem(K, t0); } catch (e) { /* nada */ }
+      modal('¡Buenos días! ☀️', `<p class="muted small" style="margin-top:0">Apunta cómo has amanecido. Se guarda en «Registrar hoy».</p>
+        <div class="dp-grid"><label>Peso de hoy<span class="u-in"><input name="weight" type="number" step="0.05" min="20" max="350" inputmode="decimal" value="${m.weight ?? ''}" placeholder="–"><i>kg</i></span></label>
+        <label>Horas de sueño<span class="u-in"><input name="sleep_h" type="number" step="0.5" min="0" max="24" inputmode="decimal" value="${m.sleep_h ?? ''}" placeholder="–"><i>h</i></span></label></div>
+        <p class="muted small">Pésate en ayunas, después de ir al baño. Lo que cuenta es la media de la semana.</p>`, {
+        submitLabel: 'Guardar',
+        onSubmit: async (f, fd) => {
+          const v = k => { const x = String(fd.get(k) || '').replace(',', '.').trim(); return x === '' ? null : Number(x); };
+          const w = v('weight'), sl = v('sleep_h');
+          if (w == null && sl == null) { toast('Apunta al menos un dato', 'err'); return false; }
+          if ((w != null && (isNaN(w) || w < 20 || w > 350)) || (sl != null && (isNaN(sl) || sl < 0 || sl > 24))) { toast('Revisa los valores', 'err'); return false; }
+          const row = { client_id: c.id, date: t0, weight: w ?? m.weight ?? null, steps: m.steps ?? null, sleep_h: sl ?? m.sleep_h ?? null };
+          await safe(() => DB.upsert('daily_metrics', row, 'client_id,date'), 'Guardado ✓');
+          clientHome();
+        }
+      });
+    }, 900);
+  }
 
   // ---------- Modo simple (migración 048): Inicio con lo justo — el entreno de hoy, el peso y poco más
   async function clientHomeSimple() {
@@ -5356,7 +5434,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (notices.some(nt => nt.k === 'pay')) logPaySeen('aviso');
     const stripHtml = () => [1, 2, 3, 4, 5, 6, 7].map(n => { const ds = dateOf(n), has = routines.some(r => r.day === n), hasEv = events.some(e => e.date === ds && e.kind !== 'note');
       const did = doneWeek.some(s => String(s.started_at).slice(0, 10) === ds) || events.some(e => e.date === ds && e.kind !== 'note' && evDone(e, sessions, ckins));
-      return `<button type="button" data-dsel="${n}" aria-pressed="${n === sel}" aria-label="${esc(DIAS[n])} ${+ds.slice(8)}" class="${n === d ? 'today' : ''} ${n === sel ? 'sel' : ''} ${has || hasEv ? 'has' : ''} ${did ? 'did' : ''}"><small>${DIAS_C[n]}</small><b>${+ds.slice(8)}</b><i></i></button>`; }).join('');
+      const nm = routines.filter(r => r.day === n).map(r => r.name).concat(events.filter(e => e.date === ds && e.kind !== 'note' && e.kind !== 'checkin' && !e.routine_id).map(evTitle))[0] || (events.some(e => e.date === ds && e.kind === 'checkin') ? 'Revisión' : '');
+      return `<button type="button" data-dsel="${n}" aria-pressed="${n === sel}" aria-label="${esc(DIAS[n])} ${+ds.slice(8)}${nm ? ': ' + esc(nm) : ''}" class="${n === d ? 'today' : ''} ${n === sel ? 'sel' : ''} ${has || hasEv ? 'has' : ''} ${did ? 'did' : ''}"><small>${DIAS_C[n]} ${+ds.slice(8)}</small><span class="ws-n">${did ? '✓ ' : ''}${nm ? esc(nm) : 'Descanso'}</span></button>`; }).join('');
     $app.querySelector('.content').innerHTML = `<div class="c-home">
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       <div data-pushcard></div>
@@ -5414,6 +5493,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     await applyLayout('rutina', rHome);
     if (canSee(c, 'libre')) freeRoutines(c, rHome).then(() => applyLayout('rutina', rHome)).catch(e => console.warn('modo libre', e));
     drawDay();
+    requestAnimationFrame(() => { const st0 = box.querySelector('[data-strip]'), sb = st0 && st0.querySelector('.sel'); if (sb) st0.scrollLeft = Math.max(0, sb.getBoundingClientRect().left - st0.getBoundingClientRect().left + st0.scrollLeft - 12); });
     noticePopup(c, notices.filter(nt => nt.k !== 'ck' || (c.remind_checkin !== false && (nt.key || nt.late))), t0);
   }
 
@@ -5546,7 +5626,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <section class="card macros2" data-mcard data-po="macros" ${mc0 ? '' : 'hidden'}>${mc0}</section>
       ${hasBlocks ? `<div data-po="comidas">${window.JMNutri.clientView(d)}</div>` : ''}
       ${p.meals && !hasBlocks ? `<section class="card" data-po="comidas"><h3>Mis comidas</h3><div class="meals">${esc(p.meals).split('\n').filter(Boolean).map(l => { const m = l.match(/^([^:]{1,30}):(.*)$/); return m ? `<div class="meal"><b>${m[1]}</b><p>${m[2]}</p></div>` : `<p>${l}</p>`; }).join('')}</div></section>` : ''}
-      ${p.notes ? `<section class="card" data-po="notas"><h3>Recomendaciones</h3><p>${nl2br(p.notes)}</p></section>` : ''}
+      ${p.notes ? `<details class="card rec-fold" data-po="notas"><summary><h3>💡 Recomendaciones</h3></summary><p>${nl2br(p.notes)}</p></details>` : ''}
       <p class="muted small">Actualizado ${ago(p.updated_at)}</p>`;
     if (hasBlocks) window.JMNutri.wireClient(box, d, S.client && S.client.id, gi => { const mc = box.querySelector('[data-mcard]'), h = macroCard(gi); mc.innerHTML = h; mc.hidden = !h; });
     await applyLayout('dieta', box);
