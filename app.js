@@ -1623,6 +1623,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           <div class="row gap wrap"><span class="grow"><b>${esc(prog.name)}</b>${prog.meso_weeks ? ` <span class="pill">Mesociclo · ${Math.max(prog.meso_weeks, pweeks.length)} semanas</span>` : ''}<small class="muted">${pweeks.length} semana${pweeks.length === 1 ? '' : 's'} · ${live ? 'el cliente ve ahora la ' + esc(weekLabel(live)) + (prog.meso_weeks ? ` (${live.week_no}/${Math.max(prog.meso_weeks, pweeks.length)})` : '') : 'el cliente ve sus rutinas fijas hasta que publiques una semana ya empezada'}</small></span>
             <button class="btn small ${mesoEnd ? 'primary' : 'ghost'}" data-meso>${ic('plus')} ${prog.meso_weeks ? 'Siguiente mesociclo' : 'Nuevo mesociclo'}</button>
             ${prog.meso_weeks && pweeks[0] && pweeks[0].start_date >= mondayOf(today()) ? `<button class="btn small ghost" data-delaymeso title="Empezar el mesociclo una semana más tarde">${ic('clock')} Retrasar 1 semana</button>` : ''}
+            <button class="btn small ghost" data-editmeso title="Cambiar el nombre o un ejercicio en todas sus semanas">${ic('edit')} Editar ${prog.meso_weeks ? 'mesociclo' : 'bloque'}</button>
             <button class="btn small ghost danger" data-delmeso title="Quitar este bloque y volver a las rutinas fijas (lo ya entrenado se guarda)">${ic('trash')} Quitar bloque</button></div>
           ${mesoEnd ? `<p class="note small">${live && live.kind === 'deload' ? 'Está en la semana de descarga: ' : 'El bloque ha terminado: '}prepara el siguiente mesociclo para que no se quede sin plan.</p>` : ''}
           ${prog.meso_weeks ? `<div class="meso-line">${pweeks.map(w => `<span class="${w.kind === 'deload' ? 'dl' : ''} ${live && live.id === w.id ? 'now' : ''} ${live && w.week_no < live.week_no ? 'past' : ''}" title="${esc(weekLabel(w))}">${w.kind === 'deload' ? 'Descarga' : 'Carga ' + pweeks.filter(x => x.week_no <= w.week_no && x.kind !== 'deload').length}</span>`).join('')}</div>`
@@ -1680,6 +1681,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const np = box.querySelector('[data-newprog]'); if (np) np.onclick = () => newProgram(c, fixed.length);
     const ms = box.querySelector('[data-meso]'); if (ms) ms.onclick = () => mesoForm(c, { after: () => tabRoutines(c, box) });
     const dly = box.querySelector('[data-delaymeso]'); if (dly) dly.onclick = () => delayMeso(c, prog, pweeks, weeks, () => { S.weekSel[c.id] = null; tabRoutines(c, box); });
+    const edm = box.querySelector('[data-editmeso]'); if (edm) edm.onclick = () => editMeso(c, prog, pweeks, allRoutines, () => tabRoutines(c, box));
     const dms = box.querySelector('[data-delmeso]'); if (dms) dms.onclick = () => deleteMeso(c, prog, pweeks, allRoutines, () => { S.weekSel[c.id] = null; tabRoutines(c, box); });
     box.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { S.weekSel[c.id] = b.dataset.wk; tabRoutines(c, box); });
     const au = box.querySelector('[data-auto]');
@@ -1968,6 +1970,127 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         after && after();
       }
     });
+  }
+
+  // ----- Editar el mesociclo actual: nombre y cambio de un ejercicio en todas sus semanas (sin tocar lo ya entrenado)
+  //       y, si se quiere, también en las rutinas fijas
+  function askYesNo(title, html, yes, no) {
+    return new Promise(res => {
+      let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+      modal(title, html, { submitLabel: yes, danger: { label: no, run: () => { fin(false); closeModal(); } }, onSubmit: () => { fin(true); } });
+      const mb = document.querySelector('.modal-back'), fb = mb.querySelector('footer [data-close]'), nb = mb.querySelector('[data-danger]');
+      if (fb) fb.remove(); if (nb) nb.classList.remove('danger');
+      mb.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('modal-back')) fin(null); });
+    });
+  }
+  async function editMeso(c, prog, pweeks, allRoutines, after) {
+    if (!S.exercises.length) await loadExercises().catch(() => []);
+    const ses = await clientSessions(c.id).catch(() => []);
+    const trainedR = new Set(ses.filter(s => s.finished_at).map(s => s.routine_id));
+    const t = today(), wk = new Map(pweeks.map(w => [w.id, w]));
+    // semanas que aún se pueden cambiar: la actual y las siguientes; de ellas, las rutinas sin entrenar
+    const open = pweeks.filter(w => addDays(w.start_date, 6) >= t);
+    const openIds = new Set(open.map(w => w.id));
+    const mRoutines = allRoutines.filter(r => openIds.has(r.program_week_id) && !trainedR.has(r.id));
+    const fixedR = allRoutines.filter(r => !r.program_week_id);
+    const ids = mRoutines.map(r => r.id).concat(fixedR.map(r => r.id));
+    const items = ids.length ? await DB.list('routine_items', { in: { routine_id: ids }, order: ['position', 'asc'] }) : [];
+    const rOf = new Map(allRoutines.map(r => [r.id, r]));
+    const mItems = items.filter(i => { const r = rOf.get(i.routine_id); return r && r.program_week_id; });
+    const fItems = items.filter(i => { const r = rOf.get(i.routine_id); return r && !r.program_week_id; });
+    const lk = s => String(s || '').trim().toLowerCase();
+    // vista: las rutinas de la primera semana que se puede cambiar (cada ejercicio una vez, por rutina)
+    const groups = [];
+    const seen = new Set();
+    [...mRoutines].sort((a, b) => (wk.get(a.program_week_id).week_no - wk.get(b.program_week_id).week_no) || (a.day || 9) - (b.day || 9) || a.position - b.position).forEach(r => {
+      const key = lk(r.name) + '|' + (r.day || 0); if (seen.has(key)) return; seen.add(key);
+      groups.push({ r, its: mItems.filter(i => i.routine_id === r.id) });
+    });
+    const exOpts = S.exercises.map(e => `<option value="${esc(e.name)}">${esc(e.muscle || '')}</option>`).join('');
+    const nWeeks = new Set(mRoutines.map(r => r.program_week_id)).size;
+    const draw = () => `<label>Nombre del mesociclo<input name="name" maxlength="80" value="${esc(prog.name)}"></label>
+      <p class="muted small">${nWeeks ? `Se pueden cambiar ${nWeeks} semana${nWeeks === 1 ? '' : 's'} (la actual y las siguientes). Lo que ya ha entrenado no se toca.` : 'No quedan semanas sin entrenar en este bloque.'}</p>
+      ${groups.map(g => `<div class="card em-r"><b>${esc(g.r.name)}</b> <small class="muted">${g.r.day ? DIAS[g.r.day] : 'Día libre'}</small>
+        <ol class="ex-list">${g.its.map(i => `<li class="row gap"><span class="grow"><b>${esc(i.exercise_name)}</b> <small class="muted">${i.sets} × ${esc(i.reps)}</small></span><button type="button" class="btn small ghost" data-swap="${i.id}">${ic('edit')}<span>Cambiar</span></button></li>`).join('') || '<li class="empty">Sin ejercicios</li>'}</ol></div>`).join('')}
+      <datalist id="emlist">${exOpts}</datalist>`;
+    const form = modal('Editar mesociclo', draw(), {
+      submitLabel: 'Guardar nombre',
+      onSubmit: async (f, fd) => {
+        const nm = String(fd.get('name') || '').trim();
+        if (nm && nm !== prog.name) { await safe(() => DB.update('programs', prog.id, { name: nm }), 'Mesociclo renombrado'); prog.name = nm; after && after(); }
+      }
+    });
+    form.classList.add('wide');
+    form.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => {
+      const it = mItems.find(i => i.id === b.dataset.swap), r0 = rOf.get(it.routine_id);
+      swapForm(it, r0);
+    });
+
+    function swapForm(it, r0) {
+      const old = it.exercise_name;
+      // el mismo ejercicio en las semanas que quedan de esta rutina (por linaje o, si no, por nombre)
+      const sameR = r => lk(r.name) === lk(r0.name) && (r.day || 0) === (r0.day || 0);
+      const inRoutine = mItems.filter(i => { const r = rOf.get(i.routine_id); return sameR(r) && (i.lineage_id === it.lineage_id || lk(i.exercise_name) === lk(old)); });
+      const others = mItems.filter(i => { const r = rOf.get(i.routine_id); return !sameR(r) && lk(i.exercise_name) === lk(old); });
+      const otherNames = [...new Set(others.map(i => rOf.get(i.routine_id).name))];
+      const alts = window.JMSwap ? JMSwap.altsFor(old, S.exercises, 8).list.map(x => x.name) : [];
+      const hasLoad = inRoutine.some(i => i.load_kg != null || (i.base && i.base.load_kg != null));
+      const html = `<p>Cambiar <b>${esc(old)}</b> en «${esc(r0.name)}» en ${new Set(inRoutine.map(i => i.routine_id)).size} semana${new Set(inRoutine.map(i => i.routine_id)).size === 1 ? '' : 's'} del mesociclo.</p>
+        <label>Ejercicio nuevo<input name="ex" list="emlist2" required placeholder="Busca en tu catálogo" autocomplete="off"></label>
+        ${alts.length ? `<div class="row gap wrap">${alts.map(a => `<button type="button" class="chip" data-alt="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
+        ${otherNames.length ? `<label class="check"><input type="checkbox" name="others" checked> Cambiarlo también en ${otherNames.map(n => '«' + esc(n) + '»').join(', ')}</label>` : ''}
+        ${hasLoad ? `<label>Carga de partida del ejercicio nuevo (kg) <small class="muted">opcional</small><input name="kg" type="number" step="0.25" min="0" inputmode="decimal" placeholder="Vacío = sin carga fijada"></label>
+          <p class="muted small">Si la pones, cada semana mantiene la misma subida que llevaba (p. ej. +2,5 kg). Series, reps y RIR no cambian.</p>` : '<p class="muted small">Series, reps y RIR no cambian.</p>'}
+        <datalist id="emlist2">${exOpts}</datalist>`;
+      const f2 = modal('Cambiar ejercicio', html, {
+        submitLabel: 'Cambiar',
+        onSubmit: async (f, fd) => {
+          const nn = String(fd.get('ex') || '').trim();
+          if (!nn) { toast('Elige el ejercicio nuevo', 'err'); return false; }
+          if (lk(nn) === lk(old)) { toast('Es el mismo ejercicio', 'err'); return false; }
+          const e = S.exercises.find(x => lk(x.name) === lk(nn));
+          const kg = fd.get('kg') === '' || fd.get('kg') == null ? null : Number(String(fd.get('kg')).replace(',', '.'));
+          const targets = inRoutine.concat(fd.get('others') ? others : []);
+          // ¿también en las rutinas fijas?
+          const tNames = new Set(targets.map(i => lk(rOf.get(i.routine_id).name)));
+          const lins = new Set(targets.map(i => i.lineage_id));
+          const fixedT = fItems.filter(i => lins.has(i.lineage_id) || (lk(i.exercise_name) === lk(old) && tNames.has(lk(rOf.get(i.routine_id).name))));
+          let alsoFixed = false;
+          if (fixedT.length) {
+            const fr = [...new Set(fixedT.map(i => rOf.get(i.routine_id).name))];
+            const a = await askYesNo('¿También en las rutinas fijas?', `<p>${esc(old)} también está en las rutinas fijas de ${esc(c.name.split(' ')[0])}: ${fr.map(n => '«' + esc(n) + '»').join(', ')}.</p><p class="muted small">Si dices que sí, el próximo mesociclo que crees desde las fijas ya llevará ${esc(nn)}.</p>`, 'Sí, también', 'No, solo el mesociclo');
+            if (a === null) return false;
+            alsoFixed = a;
+          }
+          const newLin = crypto.randomUUID ? crypto.randomUUID() : null;
+          const rl = x => Math.round(x / 0.25) * 0.25;
+          // carga: la del ejercicio nuevo + lo que subía el anterior desde su primera semana
+          const firstOf = {};
+          inRoutine.concat(others).slice().sort((a, b) => wk.get(rOf.get(a.routine_id).program_week_id).week_no - wk.get(rOf.get(b.routine_id).program_week_id).week_no).forEach(i => {
+            const k = rOf.get(i.routine_id).name.toLowerCase(), v = i.base && i.base.load_kg != null ? i.base.load_kg : i.load_kg;
+            if (firstOf[k] == null && v != null) firstOf[k] = Number(v);
+          });
+          const loadsFor = (i, isFixed) => {
+            if (kg == null) return { load_kg: null, load: null, base: i.base ? Object.assign({}, i.base, { load_kg: null }) : i.base };
+            const f0 = isFixed ? null : firstOf[rOf.get(i.routine_id).name.toLowerCase()];
+            const b = i.base && i.base.load_kg != null ? Number(i.base.load_kg) : null, l = i.load_kg != null ? Number(i.load_kg) : null;
+            if (f0 == null) return { load_kg: kg, load: null, base: i.base ? Object.assign({}, i.base, { load_kg: kg }) : i.base };
+            if (b != null) { const nb = Math.max(0, rl(kg + b - f0)); return { load_kg: l != null && b ? Math.max(0, rl(nb * l / b)) : nb, load: null, base: Object.assign({}, i.base, { load_kg: nb }) }; }
+            return { load_kg: l != null ? Math.max(0, rl(kg + l - f0)) : kg, load: null, base: i.base };
+          };
+          const patch = (i, isFixed) => Object.assign({ exercise_id: e ? e.id : null, exercise_name: e ? e.name : nn, media_url: (e && e.media_url) || '' }, newLin ? { lineage_id: newLin } : {}, loadsFor(i, isFixed));
+          await safe(async () => {
+            for (const i of targets) await DB.update('routine_items', i.id, patch(i, false));
+            if (alsoFixed) for (const i of fixedT) await DB.update('routine_items', i.id, patch(i, true));
+          });
+          const nw = new Set(targets.map(i => rOf.get(i.routine_id).program_week_id)).size;
+          toast(`${old} → ${e ? e.name : nn} en ${nw} semana${nw === 1 ? '' : 's'}${alsoFixed ? ' y en las rutinas fijas' : ''}`, 'ok');
+          after && after();
+          setTimeout(() => editMeso(c, prog, pweeks, allRoutines, after), 50);
+        }
+      });
+      f2.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => { f2.querySelector('[name=ex]').value = b.dataset.alt; });
+    }
   }
 
   // ----- Mesociclo cerrado: 4 o 6 semanas, progresión proyectada y descarga final automática (meso.js + migración 012)
