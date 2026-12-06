@@ -4841,7 +4841,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     setTimeout(() => modal(t, `<div class="pay-warn"><span class="pw-ic">${ic('euro')}</span>
       <p>Para seguir con tus entrenos, tu nutrición y tus revisiones, renueva tu plan.</p>
       <small class="muted">${c.pay_plan ? esc(c.pay_plan) + ' · ' : ''}${c.pay_amount ? eur(c.pay_amount) : ''}</small>
-      ${payLink(c) ? `${payBtn(c, 'btn primary block')}<small class="muted">Tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses). Cuando termines, pulsa «Ya he pagado» para que tu entrenador lo sepa.</small>` : ''}
+      ${payLink(c) ? `${payBtn(c, 'btn primary block')}<small class="muted">${/trimestr|semestr/i.test(c.pay_plan || '') ? 'Tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses)' : 'Tarjeta o Apple Pay'}. Cuando termines, pulsa «Ya he pagado» para que tu entrenador lo sepa.</small>` : ''}
       <label>¿Ya lo has pagado? Cuéntame cómo (opcional)<input name="note" maxlength="300" placeholder="Bizum el día 14, transferencia…"></label></div>`, {
       submitLabel: 'Ya he pagado',
       onSubmit: async (f, fd) => { await claimPaid(fd.get('note')); }
