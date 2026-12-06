@@ -25,6 +25,7 @@
   const rpc = (fn, body) => fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(async r => { const t = await r.text(); const j = t ? JSON.parse(t) : null; if (!r.ok) throw new Error((j && (j.message || j.hint)) || 'Error ' + r.status); return j; });
   const $ = id => document.getElementById(id);
+  if (code && $('who-wrap')) $('who-wrap').hidden = true;   // con enlace ya se sabe de parte de quién
   let lead = null, data = {};
 
   if (code && url && key) rpc('referral_public', { p_code: code }).then(d => {
@@ -55,7 +56,7 @@
     const btn = f.querySelector('button'); btn.disabled = true;
     try {
       lead = await rpc('submit_lead', { p_code: code || null, p_name: d.name, p_contact: d.contact, p_goal: d.goal || null, p_service: d.service || null,
-        p_experience: d.experience || null, p_days: d.days ? +d.days : null, p_message: d.message || null, p_consent: true, p_health_consent: true, p_hp: d.web || null });
+        p_experience: d.experience || null, p_days: d.days ? +d.days : null, p_message: ((d.who && String(d.who).trim() ? 'De parte de: ' + String(d.who).trim() + (d.message ? ' · ' : '') : '') + (d.message || '')).slice(0, 500) || null, p_consent: true, p_health_consent: true, p_hp: d.web || null });
       data = d;
       document.querySelector('[data-first]').textContent = String(d.name).trim().split(/\s+/)[0];
       show('s-choose');
