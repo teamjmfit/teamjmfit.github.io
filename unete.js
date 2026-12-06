@@ -7,13 +7,13 @@
   const PAY = {
     'Mensual Entreno': 'https://buy.stripe.com/dRm3cu45N2jzgcF0Qh0Ba00',
     'Mensual Nutrición': 'https://buy.stripe.com/7sY00ifOvgap7G91Ul0Ba01',
-    'Mensual Mixto': 'https://buy.stripe.com/28E9AS59R6zP9OhbuV0Ba02',
+    'Mensual Mixto': 'https://buy.stripe.com/cNidR88m3f6l2lPeH70Ba09',
     'Trimestral Entreno': 'https://buy.stripe.com/9B614m0TBe2h7G97eF0Ba03',
     'Trimestral Nutrición': 'https://buy.stripe.com/cNi14m7hZgap9Oh56x0Ba04',
-    'Trimestral Mixto': 'https://buy.stripe.com/6oU9AS45N8HX4tXfLb0Ba05',
+    'Trimestral Mixto': 'https://buy.stripe.com/4gMeVcaub8HXf8B9mN0Ba0a',
     'Semestral Entreno': 'https://buy.stripe.com/4gM7sK7hZcYdd0t42t0Ba06',
     'Semestral Nutrición': 'https://buy.stripe.com/eVq14maubbU9e4x42t0Ba07',
-    'Semestral Mixto': 'https://buy.stripe.com/5kQeVc8m34rH9OhaqR0Ba08'
+    'Semestral Mixto': 'https://buy.stripe.com/aFa7sK6dV9M1aSleH70Ba0b'
   };
   // Horario de llamadas (hora de Canarias). 0 = domingo … 6 = sábado. Cada franja dura una hora.
   const HOURS = { 1: [16, 17], 2: [16, 17], 3: [16, 17], 4: [16, 17], 6: [15, 16, 17], 0: [10, 11, 12, 16, 17, 18] };
