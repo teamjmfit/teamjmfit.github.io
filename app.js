@@ -1620,13 +1620,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const mesoEnd = !!(prog && prog.meso_weeks && lastW && ((live && live.id === lastW.id) || addDays(lastW.start_date, 7) <= today()));
     routines.sort((a, b) => (a.day || 9) - (b.day || 9) || a.position - b.position);
     const progBox = !prog
-      ? `<section class="card prog-card"><div class="row gap wrap"><span class="grow"><b>Planificación por bloques</b><small class="muted"><b>Mesociclo</b>: 4 o 6 semanas con la progresión proyectada y descarga automática al final. <b>Programa abierto</b>: creas cada semana a mano (copia, progresión o descarga).</small></span>
-          <button class="btn small primary" data-meso ${fixed.length ? '' : 'disabled title="Crea antes alguna rutina"'}>${ic('plus')} Crear mesociclo</button>
-          <button class="btn small ghost" data-newprog ${fixed.length ? '' : 'disabled'}>Programa abierto</button></div></section>`
+      ? `<section class="card prog-card"><div class="row gap wrap"><span class="grow"><b>Planificación por bloques</b><small class="muted"><b>Mesociclo</b>: 4 o 6 semanas con la progresión proyectada y descarga automática al final.</small></span>
+          <button class="btn small primary" data-meso ${fixed.length ? '' : 'disabled title="Crea antes alguna rutina"'}>${ic('plus')} Crear mesociclo</button></div></section>`
       : `<section class="card prog-card">
           <div class="row gap wrap"><span class="grow"><b>${esc(prog.name)}</b>${prog.meso_weeks ? ` <span class="pill">Mesociclo · ${Math.max(prog.meso_weeks, pweeks.length)} semanas</span>` : ''}<small class="muted">${pweeks.length} semana${pweeks.length === 1 ? '' : 's'} · ${live ? 'el cliente ve ahora la ' + esc(weekLabel(live)) + (prog.meso_weeks ? ` (${live.week_no}/${Math.max(prog.meso_weeks, pweeks.length)})` : '') : 'el cliente ve sus rutinas fijas hasta que publiques una semana ya empezada'}</small></span>
             <button class="btn small ${mesoEnd ? 'primary' : 'ghost'}" data-meso>${ic('plus')} ${prog.meso_weeks ? 'Siguiente mesociclo' : 'Nuevo mesociclo'}</button>
-            ${prog.meso_weeks && pweeks[0] && pweeks[0].start_date >= mondayOf(today()) ? `<button class="btn small ghost" data-delaymeso title="Empezar el mesociclo una semana más tarde">${ic('clock')} Retrasar 1 semana</button>` : ''}
             <button class="btn small ghost" data-editmeso title="Cambiar el nombre o un ejercicio en todas sus semanas">${ic('edit')} Editar ${prog.meso_weeks ? 'mesociclo' : 'bloque'}</button>
             <button class="btn small ghost danger" data-delmeso title="Quitar este bloque y volver a las rutinas fijas (lo ya entrenado se guarda)">${ic('trash')} Quitar bloque</button></div>
           ${mesoEnd ? `<p class="note small">${live && live.kind === 'deload' ? 'Está en la semana de descarga: ' : 'El bloque ha terminado: '}prepara el siguiente mesociclo para que no se quede sin plan.</p>` : ''}
@@ -1813,7 +1811,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <label>Enfoque <small class="muted">marca las pautas de las rutinas</small><select name="focus">${Object.entries(F).map(([k, x]) => `<option value="${k}" ${g0.focus === k ? 'selected' : ''}>${x.l}</option>`).join('')}</select></label>
         <label>Motivo<textarea name="why" rows="2" maxlength="1000" placeholder="Ej: competir en −86 kg en febrero; sentirme más ágil en el BJJ">${esc(g0.why || '')}</textarea></label>
         <label class="check"><input type="checkbox" name="is_primary" ${g0.is_primary ? 'checked' : ''}> Objetivo principal (sale en el inicio y guía las rutinas)</label>
-        <label>🎁 Premio al conseguirlo <small class="muted">opcional; se desbloquea al llegar al 100 %</small><input name="reward" maxlength="200" value="${esc(g0.reward || '')}" placeholder="Ej: camiseta TEAM JMFIT, sesión de técnica gratis, comida libre"></label></fieldset>
+        <input type="hidden" name="reward" value="${esc(g0.reward || '')}"></fieldset>
       <div class="smart-a"><b>A · ¿Es alcanzable?</b><ul data-val></ul></div>
       <div class="smart-prev" data-prev></div>
       <label class="check" data-force hidden><input type="checkbox" name="force"> Lo hemos hablado y aun así lo queremos así</label>`, {
@@ -1889,8 +1887,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
           ${g.why ? `<p class="small muted">«${esc(g.why)}»</p>` : ''}</div></div>` : `<small><span class="pill">${esc(fo ? fo.tag : 'Objetivo')}</span>${g.is_primary ? ' <span class="pill green">Principal</span>' : ''} ${esc(p.st[1])}${p.daysLeft > 0 && p.st[0] !== 'done' ? ` · quedan ${p.daysLeft} días` : ''}</small>
           <p class="small">Ahora <b>${p.cur != null ? G.nf(p.cur) + ' ' + m.u : 'sin datos'}</b> · a estas alturas tocaría ${G.nf(p.expected)} ${m.u} · meta ${G.nf(+g.target_value)} ${m.u}</p>
           ${g.why ? `<p class="small muted">«${esc(g.why)}»</p>` : ''}</div></div>`}
-      <div class="gl-badges">${G.badges(p.pct)}</div>
-      ${g.reward ? `<p class="gl-reward ${p.st[0] === 'done' ? 'on' : ''}">${p.st[0] === 'done' ? `🎁 <b>¡Premio desbloqueado!</b> ${esc(g.reward)}` : `🔒 Premio al conseguirlo: <b>${esc(g.reward)}</b> <small>(${Math.round(p.pct * 100)} %)</small>`}</p>` : ''}
       ${compact && p.blocks.length ? `<details class="gl-more"><summary>Micro-objetivos por bloque (${p.blocks.length})</summary>` : ''}<ol class="gl-blocks">${p.blocks.map(b => `<li class="${b.now ? 'now' : ''} ${b.hit === true ? 'hit' : b.hit === false ? 'miss' : ''}"><span>${b.now ? '▶ ' : ''}Bloque ${b.i} · hasta el ${G.fd(b.to)}</span><b>${G.nf(b.target)} ${m.u}</b><small>${b.hit === true ? '✓ ' + G.nf(b.value) : b.hit === false ? '✗ ' + G.nf(b.value) : b.now ? 'en curso' : ''}</small></li>`).join('')}</ol>${compact && p.blocks.length ? '</details>' : ''}
       ${actions ? `<div class="row gap wrap">${p.st[0] === 'done' && g.status !== 'done' ? `<button class="btn small primary" data-gdone="${g.id}">${ic('check')} Marcar conseguido</button>` : ''}<button class="btn small" data-gedit="${g.id}">${ic('edit')} Editar</button><button class="btn small ghost" data-gdrop="${g.id}">${g.status === 'active' ? 'Archivar' : 'Reactivar'}</button><button class="icon-btn danger" data-gdel="${g.id}" title="Borrar">${ic('trash')}</button></div>` : ''}
     </article>`;
@@ -1900,7 +1896,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (goals === null) { el.innerHTML = ''; return; }
     if (!window.JMGoals) { el.innerHTML = ''; return; }
     const act = goals.filter(g => g.status === 'active'), old = goals.filter(g => g.status !== 'active');
-    const sug = S.profile.role === 'coach' ? JMGoals.suggest(data, c, goals, (meso && meso.weeks) || 4) : [];
+    const sug = [];   // sugeridos quitados (06/12): los objetivos los pone Claude cuando Jorge lo pide
     const sugHtml = sug.length ? `<div class="gl-sug"><b>💡 Objetivos sugeridos por sus datos</b>${sug.map((g, i) => `<div class="gl-sug-row"><span class="grow"><b>${esc(g.title)}</b><small>${esc(g.why)} · ${esc((JMGoals.FOCUS[g.focus] || {}).tag || '')}</small></span><button class="btn small" data-gsug="${i}">${ic('plus')} Crear</button></div>`).join('')}</div>` : '';
     const isC = S.profile.role !== 'coach';
     // El cliente solo escribe su meta; el entrenador la convierte en objetivo S.M.A.R.T. (con premio si quiere)
@@ -4239,10 +4235,10 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   // ---------- Revisiones: bandeja de check-ins
   const rvTabs = (on, nPend, nForms) => `<div class="tabs rv-tabs"><a href="#/revisiones" class="${on === 'pend' ? 'on' : ''}">Pendientes${nPend ? ` (${nPend})` : ''}</a><a href="#/revisiones/todas" class="${on === 'todas' ? 'on' : ''}">Todas</a>
-    <a href="#/revisiones/formularios" class="${on === 'formularios' ? 'on' : ''}">Formularios${nForms ? ` (${nForms})` : ''}</a><a href="#/revisiones/cuestionario" class="${on === 'cuestionario' ? 'on' : ''}">Cuestionario semanal</a></div>`;
+    <a href="#/revisiones/formularios" class="${on === 'formularios' ? 'on' : ''}">Formularios${nForms ? ` (${nForms})` : ''}</a></div>`;
   const newForms = () => DB.list('form_responses', { eq: { seen: false } }).then(r => r.length).catch(() => 0);
   async function coachReviews(filter) {
-    if (filter === 'formularios' || filter === 'cuestionario') return reviewsExtra(filter);
+    if (filter === 'formularios') return reviewsExtra(filter);
     const all = filter === 'todas';
     shell(COACH_NAV, 'revisiones', loading(), { title: 'Revisiones' });
     const [clients, checkins, nF] = await Promise.all([loadClients(), DB.list('checkins', { order: ['created_at', 'desc'], limit: 200 }), newForms()]);
