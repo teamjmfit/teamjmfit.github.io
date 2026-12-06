@@ -1,6 +1,7 @@
-// TEAM JMFIT · referidos (migración 027): «Invita a un amigo» del cliente y embudo del entrenador.
+// TEAM JMFIT · referidos (migración 027) y embudo de captación (052): «Invita a un amigo» del cliente y embudo del entrenador.
 (function () {
   const U = () => window.JMUI;
+  const JOIN = location.origin + location.pathname.replace(/[^/]*$/, '') + 'unete.html';
   const BASE = location.origin + location.pathname.replace(/[^/]*$/, '') + 'unete.html?ref=';
   const STATES = [['nuevo', 'Nuevo'], ['contactado', 'Contactado'], ['prueba', 'Prueba / llamada'], ['cliente', 'Cliente'], ['perdido', 'Perdido']];
   const LBL = Object.fromEntries(STATES);
@@ -50,17 +51,29 @@
     const name = id => ((clients || []).find(c => c.id === id) || {}).name || '—';
     const cnt = k => refs.filter(r => r.status === k).length, total = refs.length;
     const conv = total ? Math.round(cnt('cliente') / total * 100) : 0;
-    const pend = refs.filter(r => r.reward_status === 'pendiente');
+    const pend = refs.filter(r => r.reward_status === 'pendiente'), nNew = cnt('nuevo');
+    const STEP = { empezar: ['🚀 Quiere empezar', 'green'], llamada: ['📅 Llamada', 'amber'], contacto: ['💬 Que le escribas', ''] };
+    const wa = r => { const ph = r.contact.replace(/\D/g, ''), first = String(r.name).trim().split(/\s+/)[0];
+      const txt = r.next_step === 'llamada' ? `¡Hola ${first}! Soy Jorge, de TEAM JMFIT 👋 He visto que quieres una llamada${r.call_pref ? ' (' + r.call_pref + ')' : ''}. ¿Te viene bien a esa hora?`
+        : r.next_step === 'empezar' ? `¡Hola ${first}! Soy Jorge, de TEAM JMFIT 👋 He visto que quieres empezar${r.plan ? ' con el plan ' + r.plan : ''}. ¡Bienvenid@! Te cuento los siguientes pasos:`
+        : `¡Hola ${first}! Soy Jorge, de TEAM JMFIT 👋 Me dejaste tus datos en la web. ¿Te cuento cómo trabajo y vemos tu caso?`;
+      return U().waHref((ph.length === 9 ? '34' : '') + ph, txt); };
     const rank = Object.entries(refs.reduce((a, r) => { if (r.referrer_client_id) { a[r.referrer_client_id] = a[r.referrer_client_id] || { n: 0, ok: 0 }; a[r.referrer_client_id].n++; if (r.status === 'cliente') a[r.referrer_client_id].ok++; } return a; }, {}))
       .sort((a, b) => b[1].ok - a[1].ok || b[1].n - a[1].n).slice(0, 5);
     box.innerHTML = `<div class="stack">
-      <section class="card"><h3>Embudo</h3><div class="ref-funnel">${STATES.map(([k, l]) => `<div class="rf rf-${k}"><b>${cnt(k)}</b><small>${l}</small></div>`).join('')}</div>
+      <section class="card"><h3>Embudo</h3>${nNew ? `<p class="small">🔔 ${nNew} sin atender. Cambia su estado a «Contactado» cuando le escribas.</p>` : ''}<div class="ref-funnel">${STATES.map(([k, l]) => `<div class="rf rf-${k}"><b>${cnt(k)}</b><small>${l}</small></div>`).join('')}</div>
         <p class="muted small">${total} contacto${total === 1 ? '' : 's'} · conversión ${conv} %. Los que no acaban en cliente se borran solos a los 6 meses.</p></section>
       ${pend.length ? `<section class="card"><h3>🏆 Premios pendientes</h3><ul class="list">${pend.map(r => `<li><span class="grow">${esc(name(r.referrer_client_id))}<small>por traer a ${esc(r.name)}</small></span><button class="btn small" data-rwok="${r.id}">Marcar aplicado</button></li>`).join('')}</ul></section>` : ''}
-      <section class="card"><h3>Contactos</h3>${refs.length ? `<ul class="list ref-leads">${refs.map(r => `<li data-r="${r.id}"><span class="grow"><b>${esc(r.name)}</b>${r.goal ? ` · <small>${esc(r.goal)}</small>` : ''}<small>${r.referrer_client_id ? 'De ' + esc(name(r.referrer_client_id)) : 'Sin código'} · ${ago(r.created_at)} · ${esc(r.contact)}</small>${r.notes ? `<small class="ref-note">📝 ${esc(r.notes)}</small>` : ''}</span>
+      <section class="card"><h3>Tu enlace de captación</h3><p class="muted small">Ponlo en la bio de Instagram o mándalo a quien te pida información. Lo que rellenen aparece aquí.</p>
+        <div class="ref-link"><input readonly value="${esc(JOIN)}" aria-label="Enlace de captación"><button type="button" class="btn small" data-copyjoin>${ic('copy')} Copiar</button></div></section>
+      <section class="card"><h3>Contactos</h3>${refs.length ? `<ul class="list ref-leads">${refs.map(r => `<li data-r="${r.id}"><span class="grow"><b>${esc(r.name)}</b>${r.goal ? `<small>🎯 ${esc(r.goal)}</small>` : ''}
+          ${r.next_step ? `<span class="pill ${STEP[r.next_step][1]} ref-step">${STEP[r.next_step][0]}${r.plan ? ': ' + esc(r.plan) : ''}${r.call_pref ? ': ' + esc(r.call_pref) : ''}</span>` : ''}
+          ${[r.service && 'Servicio: ' + r.service, r.experience, r.days_week && r.days_week + ' días/sem'].filter(Boolean).length ? `<small>${esc([r.service && 'Servicio: ' + r.service, r.experience, r.days_week && r.days_week + ' días/sem'].filter(Boolean).join(' · '))}</small>` : ''}
+          ${r.message ? `<small class="ref-note">💬 ${esc(r.message)}</small>` : ''}
+          <small>${r.referrer_client_id ? 'Referido de ' + esc(name(r.referrer_client_id)) : r.source === 'web' ? 'Web / Instagram' : 'Sin código'} · ${ago(r.created_at)} · ${esc(r.contact)}</small>${r.notes ? `<small class="ref-note">📝 ${esc(r.notes)}</small>` : ''}</span>
           <select data-st aria-label="Estado">${STATES.map(([k, l]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          ${/^\+?[\d\s]{9,}$/.test(r.contact) ? `<a class="icon-btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc((r.contact.replace(/\D/g, '').length === 9 ? '34' : '') + r.contact.replace(/\D/g, ''))}" title="WhatsApp">${ic('wa')}</a>` : ''}
-          <button class="icon-btn sm" data-note title="Nota">${ic('edit')}</button></li>`).join('')}</ul>` : '<p class="empty">Aún no ha llegado nadie por un enlace de referido.</p>'}</section>
+          ${/^\+?[\d\s]{9,}$/.test(r.contact) ? `<a class="icon-btn sm" target="_blank" rel="noopener" href="${esc(wa(r))}" title="WhatsApp">${ic('wa')}</a>` : ''}
+          <button class="icon-btn sm" data-note title="Nota">${ic('edit')}</button></li>`).join('')}</ul>` : '<p class="empty">Aún no ha llegado ningún contacto.</p>'}</section>
       ${rank.length ? `<section class="card"><h3>Quién más recomienda</h3><ol class="ref-rank">${rank.map(([id, o]) => `<li>${esc(name(id))} <small>${o.n} invitado${o.n === 1 ? '' : 's'} · ${o.ok} cliente${o.ok === 1 ? '' : 's'}</small></li>`).join('')}</ol></section>` : ''}
       <section class="card"><h3>Premios</h3><form class="stack" data-rw>
         <label>Qué gana quien recomienda<input name="me" maxlength="160" value="${esc(t.me)}"></label>
@@ -74,6 +87,7 @@
       li.querySelector('[data-st]').onchange = async e => { await safe(() => DB.update('referrals', id, { status: e.target.value }), 'Estado guardado'); reload(); };
       li.querySelector('[data-note]').onclick = () => U().modal('Nota', `<label>Nota sobre ${esc(r.name)}<textarea name="n" rows="3">${esc(r.notes || '')}</textarea></label>`, { onSubmit: async (f, fd) => { await safe(() => DB.update('referrals', id, { notes: String(fd.get('n') || '').trim() || null }), 'Nota guardada'); reload(); } });
     });
+    const cj = box.querySelector('[data-copyjoin]'); if (cj) cj.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(JOIN).then(() => toast('Enlace copiado', 'ok')).catch(() => {}); };
     box.querySelectorAll('[data-rwok]').forEach(b => b.onclick = async () => { await safe(() => DB.update('referrals', b.dataset.rwok, { reward_status: 'aplicado' }), 'Premio marcado como aplicado'); reload(); });
     box.querySelector('[data-rw]').onsubmit = async e => {
       e.preventDefault(); const f = e.target;

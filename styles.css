@@ -2469,3 +2469,7 @@ body[data-role=client] .content { overscroll-behavior-y: contain; }
 .c-home.h2 > .hero-ink { margin: 0; }
 .rn-meals ~ .rc-kcal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .rn-meals ~ .rc-kcal .btn { justify-content: center; }
+/* Embudo de captación (052) */
+.ref-leads li { flex-wrap: wrap; }
+.ref-leads li > .grow { flex: 1 1 260px; min-width: 0; }
+.ref-leads .ref-step { display: inline-block; margin: 4px 0 2px; font-size: 12px; white-space: normal; border-radius: 10px; line-height: 1.35; }

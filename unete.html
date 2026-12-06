@@ -11,6 +11,7 @@
     /* Estilo «Foco», igual que la web pública y la app: blanco frío, tarjetas blancas y acento dorado */
     :root { --bg: #f5f6f8; --card: #fff; --line: #e6e6e9; --text: #17171a; --muted: #62616a; --gold: #9a6f1f; --gold-soft: rgba(154, 111, 31, .1); }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; padding: 24px 16px; -webkit-font-smoothing: antialiased; }
     main { width: min(460px, 100%); display: grid; gap: 18px; }
     .back { justify-self: start; color: var(--muted); font-size: 14px; text-decoration: none; }
@@ -32,9 +33,33 @@
     button { font: 700 16px/1 system-ui, sans-serif; background: var(--gold); color: #fff; border: 0; border-radius: 999px; padding: 16px; cursor: pointer; box-shadow: 0 8px 22px rgba(154, 111, 31, .28); }
     button:hover { background: #87601a; }
     button:disabled { opacity: .6; cursor: wait; }
+    textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; resize: vertical; min-height: 70px; }
+    textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .opt { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .step { background: var(--card); border-radius: 20px; padding: 22px 20px; display: grid; gap: 14px; box-shadow: 0 6px 24px rgba(20, 24, 40, .08); }
+    .step h2 { margin: 0; font-size: 22px; text-align: center; }
+    .step p { margin: 0; }
+    .choices { display: grid; gap: 10px; }
+    .choice { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: var(--bg); }
+    .choice:hover, .choice:focus-visible { border-color: var(--gold); background: var(--gold-soft); }
+    .choice .ico { grid-row: span 2; font-size: 28px; text-align: center; }
+    .choice b { font-size: 17px; } .choice small { color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips label { display: block; }
+    .chips input { position: absolute; opacity: 0; pointer-events: none; }
+    .chips span { display: inline-block; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 999px; padding: 9px 14px; font-size: 15px; cursor: pointer; }
+    .chips input:checked + span { background: var(--gold); border-color: var(--gold); color: #fff; }
+    .chips input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .note { font-size: 13px; color: var(--muted); text-align: center; }
+    .link { all: unset; cursor: pointer; color: var(--muted); text-align: center; font-size: 14px; text-decoration: underline; }
+    .link:hover { color: var(--gold); }
+    a.btn { display: block; text-align: center; text-decoration: none; font: 700 16px/1 system-ui, sans-serif; background: var(--gold); color: #fff; border-radius: 999px; padding: 16px; box-shadow: 0 8px 22px rgba(154, 111, 31, .28); }
+    .ghost { background: transparent !important; color: var(--text) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
     .hp { position: absolute; left: -5000px; width: 1px; height: 1px; overflow: hidden; }
     .err { color: #c0392b; font-size: 14px; margin: 0; min-height: 1em; }
     .ok { text-align: center; background: var(--card); border-radius: 20px; padding: 26px 18px; box-shadow: 0 6px 24px rgba(20, 24, 40, .08); }
+    .ok { display: grid; gap: 12px; }
     .ok .big { font-size: 46px; }
     small.legal { color: var(--muted); text-align: center; display: block; }
   </style>
@@ -55,14 +80,76 @@
     <label>Tu nombre<input name="name" autocomplete="name" required maxlength="80"></label>
     <label>WhatsApp o correo<input name="contact" autocomplete="tel" required maxlength="120" placeholder="600 000 000 o tu@correo.com"></label>
     <label>¿Qué te gustaría conseguir?<select name="goal">
-      <option value="">Elige una opción</option><option>Perder grasa</option><option>Ganar músculo</option><option>Ganar fuerza</option>
+      <option value="">Elige una opción</option><option>Perder grasa</option><option>Ganar músculo</option><option>Perder grasa y ganar músculo</option><option>Ganar fuerza</option>
       <option>Rendimiento deportivo</option><option>Salud y hábitos</option><option>Otro</option></select></label>
+    <label>¿Qué servicio te interesa?<select name="service">
+      <option value="">Aún no lo sé</option><option value="Entreno">Entrenamiento</option><option value="Nutrición">Nutrición</option><option value="Mixto">Entrenamiento + nutrición</option></select></label>
+    <div class="two">
+      <label>Experiencia entrenando<select name="experience">
+        <option value="">Elige</option><option>Empiezo de cero</option><option>Menos de 1 año</option><option>1 a 3 años</option><option>Más de 3 años</option></select></label>
+      <label>Días por semana<select name="days">
+        <option value="">Elige</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6 o más</option></select></label>
+    </div>
+    <label>Lesiones, horarios o algo que deba saber <span class="opt">(opcional)</span><textarea name="message" maxlength="500" rows="3"></textarea></label>
     <div class="hp" aria-hidden="true"><label>No rellenar<input name="web" tabindex="-1" autocomplete="off"></label></div>
     <label class="chk"><input type="checkbox" name="consent" required><span>Acepto que TEAM JMFIT use estos datos solo para contactarme sobre el servicio. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></label>
     <p class="err" id="err" role="alert"></p>
-    <button type="submit">Quiero que Jorge me contacte</button>
+    <button type="submit">Continuar</button>
   </form>
-  <div class="ok" id="ok" hidden><div class="big">💪</div><h2>¡Recibido!</h2><p>Jorge te escribirá muy pronto para conocerte y ver cómo empezar.</p></div>
+
+  <!-- Paso 2: qué quiere hacer ahora -->
+  <section class="step" id="s-choose" hidden>
+    <h2>¡Recibido, <span data-first></span>! 💪</h2>
+    <p class="lead">¿Cómo prefieres seguir?</p>
+    <div class="choices">
+      <button type="button" class="choice" data-go="empezar"><span class="ico">🚀</span><b>Empezar ya</b><small>Eliges tu plan, pagas seguro y te doy acceso a la app.</small></button>
+      <button type="button" class="choice" data-go="llamada"><span class="ico">📅</span><b>Agendar una llamada</b><small>Hablamos 15-20 minutos, sin compromiso, y vemos tu caso.</small></button>
+    </div>
+    <button type="button" class="link" data-go="contacto">Prefiero que Jorge me escriba por WhatsApp</button>
+  </section>
+
+  <!-- Paso 3a: elegir plan e ir al pago -->
+  <section class="step" id="s-pay" hidden>
+    <h2>Elige tu plan</h2>
+    <label>Servicio</label>
+    <div class="chips" data-chips="svc">
+      <label><input type="radio" name="svc" value="Entreno"><span>Entrenamiento</span></label>
+      <label><input type="radio" name="svc" value="Nutrición"><span>Nutrición</span></label>
+      <label><input type="radio" name="svc" value="Mixto"><span>Entreno + nutrición</span></label>
+    </div>
+    <label>Duración</label>
+    <div class="chips" data-chips="dur">
+      <label><input type="radio" name="dur" value="Mensual"><span>1 mes</span></label>
+      <label><input type="radio" name="dur" value="Trimestral" checked><span>3 meses</span></label>
+      <label><input type="radio" name="dur" value="Semestral"><span>6 meses</span></label>
+    </div>
+    <p class="note" id="pay-note"></p>
+    <p class="err" id="pay-err" role="alert"></p>
+    <a class="btn" id="pay-go" href="#" rel="noopener">Ir al pago seguro</a>
+    <p class="note">Verás el importe antes de pagar. Tras el pago, Jorge te escribe por WhatsApp para darte acceso a la app y empezar.</p>
+    <button type="button" class="link" data-back>← Volver</button>
+  </section>
+
+  <!-- Paso 3b: elegir hora de la llamada -->
+  <section class="step" id="s-call" hidden>
+    <h2>Agenda tu llamada</h2>
+    <div id="call-google" hidden>
+      <p class="lead">Elige el día y la hora que mejor te venga en el calendario de Jorge.</p>
+      <a class="btn" id="call-go" href="#" target="_blank" rel="noopener">Ver horas libres</a>
+    </div>
+    <div id="call-own" class="choices">
+      <p class="lead">Elige día y franja. Jorge te confirma la hora exacta por WhatsApp.</p>
+      <label>Día<select id="call-day"></select></label>
+      <label>Franja<select id="call-slot"></select></label>
+      <p class="err" id="call-err" role="alert"></p>
+      <button type="button" id="call-ok">Reservar llamada</button>
+    </div>
+    <p class="note">Horario: lunes a jueves de 16:00 a 18:00, sábado de 15:00 a 18:00 y domingo por la mañana o por la tarde (hora de Canarias).</p>
+    <button type="button" class="link" data-back>← Volver</button>
+  </section>
+
+  <!-- Final -->
+  <div class="ok" id="ok" hidden><div class="big">💪</div><h2>¡Hecho!</h2><p id="ok-msg">Jorge te escribirá muy pronto para conocerte y ver cómo empezar.</p><a class="btn ghost" id="ok-wa" href="#" target="_blank" rel="noopener">💬 Escribir ya a Jorge por WhatsApp</a></div>
   <small class="legal">Si no te conviertes en cliente, tus datos se borran a los 6 meses.</small>
 </main>
 <script src="config.js"></script>
