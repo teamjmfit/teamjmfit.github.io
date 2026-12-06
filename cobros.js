@@ -353,7 +353,7 @@
         ${s.frac.length ? k('Fraccionados pendientes', eur0(s.frac.reduce((a, b) => a + Number(b.split_pending), 0)), `${s.frac.length} cliente${s.frac.length === 1 ? '' : 's'} con 2º pago`, 'warn') : ''}
       </div>
       <div class="row gap wrap cb-acts"><button class="btn primary" data-pay>${ic('plus')} Registrar pago</button><button class="btn" data-newbc>${ic('users')} Nuevo cliente</button><button class="btn ghost" data-tar>${ic('euro')} Tarifas</button></div>
-      <div class="np-plans cb-tabs">${[['clientes', 'Clientes'], ['pagos', 'Pagos'], ['resumen', 'Resumen'], ['matriz', 'Mes a mes']].map(([v, l]) => `<button type="button" class="chip ${st.tab === v ? 'on' : ''}" data-ctab="${v}">${l}</button>`).join('')}</div>
+      <div class="np-plans cb-tabs">${[['clientes', 'Clientes'], ['pagos', 'Pagos'], ['resumen', 'Resumen']].map(([v, l]) => `<button type="button" class="chip ${st.tab === v ? 'on' : ''}" data-ctab="${v}">${l}</button>`).join('')}</div>
       <div data-cpane="clientes" ${st.tab === 'clientes' ? '' : 'hidden'}>
         <div class="np-plans">${[['activos', `Activos ${s.act.length}`], ['pausa', `En pausa ${c.list.length - s.act.length}`], ['todos', 'Todos']].map(([v, l]) => `<button type="button" class="chip sm ${st.filt === v ? 'on' : ''}" data-filt="${v}">${l}</button>`).join('')}</div>
         <section class="card flush"><ul class="cb-list">${rows.map(b => `<li class="${b.paused ? 'off' : ''}">
@@ -382,10 +382,7 @@
           <section class="card"><h3>Clientes por plan (hoy)</h3>${Object.keys(s.byPlan).length ? `<ul class="cb-split">${Object.entries(s.byPlan).sort((a, b) => b[1] - a[1]).map(([k2, v]) => `<li><span>${esc(k2)}</span><i style="--w:${Math.round(v / s.act.length * 100)}%"></i><b>${v}</b></li>`).join('')}</ul>` : '<p class="empty">Sin clientes activos.</p>'}</section>
         </div>
         ${s.byYear.length > 1 ? `<section class="card"><h3>Facturación anual</h3><ul class="cb-split">${s.byYear.map(y => `<li><span>${y.y}</span><i style="--w:${Math.round(y.total / Math.max(1, ...s.byYear.map(x => x.total)) * 100)}%"></i><b>${eur0(y.total)}</b></li>`).join('')}</ul></section>` : ''}
-      </div>
-      <div data-cpane="matriz" ${st.tab === 'matriz' ? '' : 'hidden'}>
-        <div class="np-plans">${s.years.map(y => `<button type="button" class="chip sm ${y === String(year) ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div>
-        <section class="card flush"><div class="tscroll"><table class="cb-mx"><thead><tr><th>Cliente</th>${MES_C.map((m, i) => `<th class="${`${year}-${String(i + 1).padStart(2, '0')}` === ym ? 'cur' : ''}">${m}</th>`).join('')}</tr></thead><tbody>
+        <section class="card flush"><h3 class="pad">Mes a mes · ${year}</h3><div class="tscroll"><table class="cb-mx"><thead><tr><th>Cliente</th>${MES_C.map((m, i) => `<th class="${`${year}-${String(i + 1).padStart(2, '0')}` === ym ? 'cur' : ''}">${m}</th>`).join('')}</tr></thead><tbody>
           ${mx.map(r => `<tr><td>${esc(r.b.name)}</td>${r.cells.map((x, i) => `<td class="${x.k} ${`${year}-${String(i + 1).padStart(2, '0')}` === ym ? 'cur' : ''}" title="${esc(x.t)}">${x.k === 'ok' ? '✔<small>' + esc(shortPlan(x.t)) + '</small>' : x.k === 'miss' ? '✘' : x.k === 'off' ? '—' : ''}</td>`).join('')}</tr>`).join('')}
         </tbody></table></div><p class="muted small pad">✔ mes cubierto por un pago (con su plan) · ✘ activo sin pago · — en pausa. El mes actual sale resaltado.</p></section>
       </div>`;
