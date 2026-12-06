@@ -62,6 +62,7 @@
     .ok { display: grid; gap: 12px; }
     .ok .big { font-size: 46px; }
     small.legal { color: var(--muted); text-align: center; display: block; }
+    small.legal a { color: var(--muted); }
   </style>
 </head>
 <body>
@@ -92,7 +93,8 @@
     </div>
     <label>Lesiones, horarios o algo que deba saber <span class="opt">(opcional)</span><textarea name="message" maxlength="500" rows="3"></textarea></label>
     <div class="hp" aria-hidden="true"><label>No rellenar<input name="web" tabindex="-1" autocomplete="off"></label></div>
-    <label class="chk"><input type="checkbox" name="consent" required><span>Acepto que TEAM JMFIT use estos datos solo para contactarme sobre el servicio. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></label>
+    <label class="chk"><input type="checkbox" name="consent" required><span>He leído la <a href="privacidad.html#contacto" target="_blank" rel="noopener">política de privacidad</a> y acepto que TEAM JMFIT use estos datos solo para contactarme sobre el servicio.</span></label>
+    <label class="chk"><input type="checkbox" name="health" required><span>Doy mi <b>consentimiento explícito</b> para que TEAM JMFIT trate los datos de salud que indique (lesiones, molestias u otros) solo para valorar mi caso. Puedo retirarlo cuando quiera.</span></label>
     <p class="err" id="err" role="alert"></p>
     <button type="submit">Continuar</button>
   </form>
@@ -150,7 +152,7 @@
 
   <!-- Final -->
   <div class="ok" id="ok" hidden><div class="big">💪</div><h2>¡Hecho!</h2><p id="ok-msg">Jorge te escribirá muy pronto para conocerte y ver cómo empezar.</p><a class="btn ghost" id="ok-wa" href="#" target="_blank" rel="noopener">💬 Escribir ya a Jorge por WhatsApp</a></div>
-  <small class="legal">Si no te conviertes en cliente, tus datos se borran a los 6 meses.</small>
+  <small class="legal">Si no te conviertes en cliente, tus datos se borran a los 6 meses. · <a href="privacidad.html#contacto">Privacidad</a> · <a href="web/aviso-legal.html">Aviso legal</a></small>
 </main>
 <script src="config.js"></script>
 <script src="unete.js"></script>
