@@ -648,13 +648,12 @@
     if (!r0) return coachHome();
     if (r0 === 'clientes') return coachClients();
     if (r0 === 'cliente' && r1) return coachClient(r1, r2 || 'rutinas');
-    if (r0 === 'programas' || r0 === 'ejercicios') { setTimeout(refreshReviewBadge, 0); return r1 === 'ejercicios' || r0 === 'ejercicios' ? coachExercises() : r1 === 'plantillas' ? coachTemplates() : r1 === 'nutricion' ? coachNutriPrograms() : coachPrograms(); }
+    if (r0 === 'programas' || r0 === 'ejercicios') { setTimeout(refreshReviewBadge, 0); return r1 === 'ejercicios' || r0 === 'ejercicios' ? coachExercises() : r1 === 'plantillas' ? coachTemplates() : r1 === 'nutricion' ? coachNutriPrograms() : coachTemplates(); }
     if (r0 === 'revisiones') return coachReviews(r1);
     if (r0 === 'revision' && r1) return reviewCenter(r1);
     if (r0 === 'publicaciones') return coachPosts();
     if (r0 === 'formularios') { shell(COACH_NAV, 'inicio', loading(), { title: 'Formularios' }); const fb = $app.querySelector('.content'); if (window.JMForms) return window.JMForms.page(fb); window.addEventListener('load', () => window.JMForms.page(fb), { once: true }); return; }
     if (r0 === 'cobros') { setTimeout(refreshReviewBadge, 0); return coachPayments(); }
-    if (r0 === 'notas') { setTimeout(refreshReviewBadge, 0); return coachNotes(r1); }
     if (r0 === 'referidos') {
       shell(COACH_NAV, 'clientes', loading(), { title: 'Contactos', back: 'clientes' });
       const rb = $app.querySelector('.content'), cl = await loadClients();
@@ -745,6 +744,8 @@
     ['volumen', 'Volumen semanal por músculo', false, 'Normalmente solo lo ves tú'],
     ['avisos', 'Avisos de entrenos y revisiones', true, 'A las 7 de la mañana, los días que le toca entrenar o enviar la revisión: sus tareas (también apuntar peso y sueño) y una frase de motivación (si activa las notificaciones en su móvil)'],
     ['libre', 'Modo libre: crear sus propias rutinas', false, 'Puede crear rutinas (ejercicios, series, reps y RIR) y registrar lo que entrene. Las tuyas no las puede tocar']];
+  // Interruptores que se enseñan (06/12: el resto queda en su valor normal; si un cliente necesita otro, se cambia a petición)
+  const UI_SHOWN = ['nutricion', 'libre'], UI_EDIT = UI_MODS.filter(m => UI_SHOWN.includes(m[0]));
   const canSee = (c, k) => { const p = (c && c.ui_prefs) || {}, m = UI_MODS.find(x => x[0] === k); return k in p ? !!p[k] : (m ? m[2] : true); };
   // Desplegable «Ver ejercicios» de una rutina (sin tener que entrenar)
   const exList = its => its && its.length ? `<details class="rl-ex"><summary>Ver ejercicios (${its.length})</summary><ol>${its.map(i => `<li class="${i.superset ? 'ss ss-' + esc(i.superset) : ''}"><span>${i.superset ? `<small class="ss-mini">${esc(i.superset)}</small> ` : ''}${esc(i.exercise_name)}</span><em>${i.sets}×${esc(i.reps)}</em></li>`).join('')}</ol></details>` : '';
@@ -761,12 +762,13 @@
     const seg = (name, a, b) => `<div class="all-seg" role="group"><label><input type="radio" name="${name}" value="" checked><span>Igual</span></label><label><input type="radio" name="${name}" value="1"><span>${a}</span></label><label><input type="radio" name="${name}" value="0"><span>${b}</span></label></div>`;
     modal('Ajustes', `
       <h4>Tu cuenta</h4><div class="push-box" data-pushset></div>
+      <div class="row gap wrap"><a class="btn ghost" href="#/publicaciones" data-pubs>📣 Publicaciones</a><button type="button" class="btn ghost" data-sec2>🔒 Seguridad</button><button type="button" class="btn ghost" data-bk2>${ic('copy')} Copia de seguridad (Excel)</button></div>
       <button type="button" class="btn ghost block" data-ob-prev>${ic('play')} Ver la bienvenida de los clientes</button>
       <details class="po-box"><summary>Tus redes (salen en el Inicio de tus clientes)</summary><div data-links-ed></div></details>
       <button type="button" class="btn block primary" data-va>${ic('eye')} Vista como cliente · editar su app</button>
       <h4>Tus clientes</h4>
       <p class="muted small">Se aplica a tus <b>${cs.length} clientes activos</b>. Lo que dejes en «Igual» no se toca. Después puedes cambiar a cualquiera en su ficha.</p>
-      ${hasUi ? `<h4>Qué ven en su app</h4><div class="all-list">${UI_MODS.map(([k, l, , h]) => { const v = n(k); return `<div class="all-row"><span class="grow"><b>${esc(l)}</b><small class="muted">${v === cs.length ? 'Lo ven todos' : v ? `Lo ven ${v} de ${cs.length}` : 'No lo ve nadie'} · ${esc(h)}</small></span>${seg('ui_' + k, 'Sí', 'No')}</div>`; }).join('')}</div>` : '<p class="muted small">Falta la migración 029 para elegir qué ve cada cliente.</p>'}
+      ${hasUi ? `<h4>Qué ven en su app</h4><div class="all-list">${UI_EDIT.map(([k, l, , h]) => { const v = n(k); return `<div class="all-row"><span class="grow"><b>${esc(l)}</b><small class="muted">${v === cs.length ? 'Lo ven todos' : v ? `Lo ven ${v} de ${cs.length}` : 'No lo ve nadie'} · ${esc(h)}</small></span>${seg('ui_' + k, 'Sí', 'No')}</div>`; }).join('')}</div>` : '<p class="muted small">Falta la migración 029 para elegir qué ve cada cliente.</p>'}
       ${hasCk ? `<h4>Check-in</h4><div class="all-list">
         <div class="all-row"><span class="grow"><b>Frecuencia</b><small class="muted">${JMCk.FREQ.map(([v, l]) => `${l}: ${cs.filter(c => JMCk.freqOf(c) === v).length}`).join(' · ')}</small></span>
           <select name="ck_freq"><option value="">Igual</option>${JMCk.FREQ.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
@@ -794,6 +796,9 @@
         toast(done ? `Cambiado en ${done} cliente${done === 1 ? '' : 's'}` : 'Ya estaban todos así', 'ok'); render();
       } });
     { const m = document.querySelector('.modal'); pushSettings(m.querySelector('[data-pushset]'));
+      m.querySelector('[data-pubs]').onclick = () => closeModal();
+      m.querySelector('[data-sec2]').onclick = () => { closeModal(); setTimeout(securityModal, 80); };
+      m.querySelector('[data-bk2]').onclick = e => window.JMBackup && window.JMBackup.run(e.currentTarget);
       m.querySelector('[data-ob-prev]').onclick = () => { closeModal(); setTimeout(() => onboarding(true), 80); };
       m.querySelector('[data-va]').onclick = () => { closeModal(); setTimeout(viewAsPicker, 80); };
       linksEditor(m.querySelector('[data-links-ed]')); }
@@ -840,8 +845,7 @@
 
   // ---------- Inicio
   async function coachHome() {
-    shell(COACH_NAV, 'inicio', loading(), { title: 'Hola 👋', actions: `<a class="btn ghost small" href="#/publicaciones" title="Píldoras, novedades y ventajas para tus clientes">📣<span>Publicaciones</span></a><button class="btn ghost small" data-allset title="Ajustes para todos los clientes a la vez">${ic('cog')}<span>Para todos</span></button><button class="btn ghost small" data-sec title="Verificación en dos pasos">🔒<span>Seguridad</span></button>` });
-    $app.querySelector('[data-sec]').onclick = () => securityModal();
+    shell(COACH_NAV, 'inicio', loading(), { title: 'Hola 👋', actions: `<button class="btn ghost small" data-allset title="Ajustes: tu cuenta, publicaciones, seguridad, copia y lo que ven tus clientes">${ic('cog')}<span>Ajustes</span></button>` });
     $app.querySelector('[data-allset]').onclick = () => allClientsSettings();
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
     const d8 = new Date(Date.now() - 8 * 864e5), d8i = d8.toISOString();
@@ -879,8 +883,8 @@
     drawActivity($app.querySelector('[data-act]'), feed);
     {
       const stack = $app.querySelector('.content .stack');
-      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMBackup) window.JMBackup.remind(stack); if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
-      if (window.JMForms && window.JMBackup) extras(); else window.addEventListener('load', extras, { once: true });   // scripts aún cargando
+      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
+      if (window.JMForms) extras(); else window.addEventListener('load', extras, { once: true });   // scripts aún cargando
     }
     // cobros (no bloquea)
     const box = $app.querySelector('#venc');
@@ -956,9 +960,8 @@
 
   // ---------- Lista de clientes
   async function coachClients() {
-    shell(COACH_NAV, 'clientes', loading(), { title: 'Clientes', actions: `<a class="btn ghost" href="#/referidos" title="Contactos: gente que llega por la web o por los enlaces de tus clientes">📥<span>Contactos</span></a><button class="btn ghost" data-backup title="Descargar un Excel con todos los datos">${ic('copy')}<span>Copia de seguridad</span></button><button class="btn primary" data-new>${ic('plus')}<span>Nuevo cliente</span></button>` });
+    shell(COACH_NAV, 'clientes', loading(), { title: 'Clientes', actions: `<a class="btn ghost" href="#/referidos" title="Contactos: gente que llega por la web o por los enlaces de tus clientes">📥<span>Contactos</span></a><button class="btn primary" data-new>${ic('plus')}<span>Nuevo cliente</span></button>` });
     $app.querySelector('[data-new]').onclick = () => clientForm();
-    $app.querySelector('[data-backup]').onclick = e => window.JMBackup && window.JMBackup.run(e.currentTarget);
     const [clients, sessions] = await Promise.all([loadClients(), DB.list('sessions', { gte: { started_at: new Date(Date.now() - 35 * 864e5).toISOString() }, order: ['started_at', 'desc'], limit: 1500 })]);
     const last = {}; sessions.forEach(s => { if (s.finished_at && !last[s.client_id]) last[s.client_id] = s.finished_at; });
     const act = clients.filter(c => c.active), off = clients.filter(c => !c.active);
@@ -1136,7 +1139,7 @@
         ${!isNew && 'simple_mode' in c ? `<fieldset class="full rem-set"><legend>Modo simple</legend>
           <label class="check"><input type="checkbox" name="simple_mode" ${c.simple_mode ? 'checked' : ''}> <span><b>Activar el modo simple en su app</b><small class="muted"> · Pensado para personas mayores: Inicio con un solo botón (el entreno de hoy), letra grande y el entreno de una serie cada vez, sin menús ni gráficas.</small></span></label></fieldset>` : ''}
         ${!isNew && 'ui_prefs' in c ? `<fieldset class="full rem-set ui-set"><legend>Qué ve en su app</legend>
-          ${UI_MODS.map(([k, l, def, h]) => `<label class="check"><input type="checkbox" name="ui_${k}" ${canSee(c, k) ? 'checked' : ''}> <span><b>${esc(l)}</b><small class="muted"> · ${esc(h)}${def ? '' : ' (desactivado por defecto)'}</small></span></label>`).join('')}
+          ${UI_EDIT.map(([k, l, def, h]) => `<label class="check"><input type="checkbox" name="ui_${k}" ${canSee(c, k) ? 'checked' : ''}> <span><b>${esc(l)}</b><small class="muted"> · ${esc(h)}${def ? '' : ' (desactivado por defecto)'}</small></span></label>`).join('')}
           <small class="muted">Para comprobarlo: su ficha → Progreso → «Ver como el cliente». Pagos y el análisis completo de la semana siguen siendo solo tuyos.</small></fieldset>` : ''}
         ${!isNew && 'remind_checkin' in c ? `<fieldset class="full rem-set"><legend>Avisos en su app</legend>
           <label class="check"><input type="checkbox" name="remind_checkin" ${c.remind_checkin !== false ? 'checked' : ''}> Ventana de aviso del check-in al abrir la app (el día clave y si va atrasado)</label>
@@ -1161,7 +1164,7 @@
         if (!isNew && 'simple_mode' in c) d.simple_mode = !!fd.get('simple_mode');
         if (!isNew && 'remind_checkin' in c) { d.remind_checkin = !!fd.get('remind_checkin'); d.remind_payment = !!fd.get('remind_payment'); }
         Object.keys(d).filter(k => k.startsWith('ui_') && k !== 'ui_prefs').forEach(k => delete d[k]);
-        if (!isNew && 'ui_prefs' in c) { const up = {}; UI_MODS.forEach(([k, , def]) => { const on = !!fd.get('ui_' + k); if (on !== def) up[k] = on; }); d.ui_prefs = up; }
+        if (!isNew && 'ui_prefs' in c) { const up = Object.assign({}, c.ui_prefs || {}); UI_EDIT.forEach(([k, , def]) => { const on = !!fd.get('ui_' + k); if (on !== def) up[k] = on; else delete up[k]; }); d.ui_prefs = up; }
         if (!isNew && ckOn(c) && window.JMCk) {
           const fq = d.ck_freq || 'semanal', anc = d.ck_anchor ? JMCk.monday(d.ck_anchor) : null;
           if (fq !== JMCk.freqOf(c)) d.ck_anchor = fq === 'quincenal' && anc ? anc : JMCk.monday(today());   // los periodos cuentan desde el cambio
@@ -1211,8 +1214,9 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   }
 
   // ---------- Ficha de cliente
-  const CLIENT_TABS = [['rutinas', 'Rutinas'], ['calendario', 'Calendario'], ['nutricion', 'Nutrición'], ['progreso', 'Progreso'], ['resumen', 'Resumen'], ['revisiones', 'Revisiones'], ['ficha', 'Ficha'], ['diario', 'Diario'], ['cobros', 'Cobros']];
+  const CLIENT_TABS = [['rutinas', 'Rutinas'], ['calendario', 'Calendario'], ['nutricion', 'Nutrición'], ['progreso', 'Progreso'], ['revisiones', 'Revisiones'], ['ficha', 'Ficha'], ['diario', 'Diario'], ['cobros', 'Cobros']];
   async function coachClient(id, tab) {
+    if (tab === 'resumen') return go(`#/cliente/${id}/progreso`);   // Resumen quitado (06/12): lo pide a Claude
     if (tab === 'mensajes') return go(`#/cliente/${id}/progreso`);   // los mensajes se quitaron: se habla por WhatsApp
     shell(COACH_NAV, 'clientes', loading(), { title: '', back: 'clientes' });
     const c = await DB.get('clients', id);
@@ -3720,8 +3724,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   // ---------- Cobros (vista general)
   async function coachPayments() {
     if (await cobrosApp()) {
-      shell(COACH_NAV, 'cobros', loading(), { title: 'Cobros', actions: `<button class="btn small ghost" data-conf title="Copia automática en tu Excel">${ic('cog')}<span>Excel</span></button>` });
-      $app.querySelector('[data-conf]').onclick = sheetSettings;
+      shell(COACH_NAV, 'cobros', loading(), { title: 'Cobros' });
       if (!S.clients.length) await loadClients().catch(() => {});
       const cb = $app.querySelector('.content');
       return JMCobros.page(cb, { clients: S.clients, rerender: () => JMCobros.page(cb, { clients: S.clients }) }).catch(e => { cb.innerHTML = `<p class="empty">No se pudieron cargar los cobros: ${esc(e.message || e)}</p>`; });
@@ -3941,7 +3944,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   }
 
   // ---------- Programas (por ahora: rutinas de cada cliente + catálogo)
-  const PROGRAM_TABS = on => `<div class="tabs"><a href="#/programas" class="${on === 'rutinas' ? 'on' : ''}">Rutinas por cliente</a><a href="#/programas/plantillas" class="${on === 'plantillas' ? 'on' : ''}">Plantillas</a><a href="#/programas/nutricion" class="${on === 'nutricion' ? 'on' : ''}">Nutricionales</a><a href="#/programas/ejercicios" class="${on === 'ejercicios' ? 'on' : ''}">Ejercicios</a></div>`;
+  const PROGRAM_TABS = on => `<div class="tabs"><a href="#/programas/plantillas" class="${on === 'plantillas' ? 'on' : ''}">Plantillas</a><a href="#/programas/nutricion" class="${on === 'nutricion' ? 'on' : ''}">Nutricionales</a><a href="#/programas/ejercicios" class="${on === 'ejercicios' ? 'on' : ''}">Ejercicios</a></div>`;
 
   // ---------- Plantillas: semanas base (PPL, torso/pierna, anterior/posterior…) para copiar a un cliente y adaptarlas
   const TPL = (name, sets, reps, rest, rir) => ({ exercise_name: name, sets, reps, rest_sec: rest, target_rir: rir });
