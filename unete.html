@@ -8,35 +8,40 @@
   <title>Únete a TEAM JMFIT</title>
   <link rel="icon" href="icon-192.png">
   <style>
-    :root { --bg: #0b0b0c; --card: #151517; --line: #2a2a2e; --text: #f4f1ea; --muted: #a9a49a; --gold: #d4af37; }
+    /* Estilo «Foco», igual que la web pública y la app: blanco frío, tarjetas blancas y acento dorado */
+    :root { --bg: #f5f6f8; --card: #fff; --line: #e6e6e9; --text: #17171a; --muted: #62616a; --gold: #9a6f1f; --gold-soft: rgba(154, 111, 31, .1); }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 50% -10%, #2a2410 0%, var(--bg) 55%); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; padding: 24px 16px; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; padding: 24px 16px; -webkit-font-smoothing: antialiased; }
     main { width: min(460px, 100%); display: grid; gap: 18px; }
-    .logo { width: 220px; justify-self: center; }
+    .back { justify-self: start; color: var(--muted); font-size: 14px; text-decoration: none; }
+    .back:hover { color: var(--gold); }
+    .logo { width: 190px; height: auto; justify-self: center; filter: drop-shadow(0 8px 18px rgba(20, 24, 40, .16)); }
     h1 { font-size: 26px; line-height: 1.2; margin: 0; text-align: center; }
     .lead { color: var(--muted); text-align: center; margin: 0; }
-    .from { text-align: center; background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent); color: var(--text); padding: 10px 14px; border-radius: 12px; }
+    .from { text-align: center; background: var(--gold-soft); border: 1px solid rgba(154, 111, 31, .35); color: var(--text); padding: 10px 14px; border-radius: 12px; }
     .from b { color: var(--gold); }
     ul.why { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-    ul.why li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-    form { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; }
-    label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-    input, select { font: inherit; color: var(--text); background: #0f0f11; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+    ul.why li { background: var(--card); border-radius: 14px; padding: 12px 14px; box-shadow: 0 4px 16px rgba(20, 24, 40, .06); }
+    form { background: var(--card); border-radius: 20px; padding: 20px; display: grid; gap: 12px; box-shadow: 0 6px 24px rgba(20, 24, 40, .08); }
+    label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); font-weight: 500; }
+    input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
     input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
-    .chk { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: 14px; }
-    .chk input { width: 20px; height: 20px; margin-top: 2px; }
+    .chk { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: 14px; font-weight: 400; }
+    .chk input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); }
     .chk a { color: var(--gold); }
-    button { font: 700 16px/1 system-ui, sans-serif; background: var(--gold); color: #111; border: 0; border-radius: 12px; padding: 15px; cursor: pointer; }
+    button { font: 700 16px/1 system-ui, sans-serif; background: var(--gold); color: #fff; border: 0; border-radius: 999px; padding: 16px; cursor: pointer; box-shadow: 0 8px 22px rgba(154, 111, 31, .28); }
+    button:hover { background: #87601a; }
     button:disabled { opacity: .6; cursor: wait; }
     .hp { position: absolute; left: -5000px; width: 1px; height: 1px; overflow: hidden; }
-    .err { color: #ff8a80; font-size: 14px; margin: 0; min-height: 1em; }
-    .ok { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px 18px; }
+    .err { color: #c0392b; font-size: 14px; margin: 0; min-height: 1em; }
+    .ok { text-align: center; background: var(--card); border-radius: 20px; padding: 26px 18px; box-shadow: 0 6px 24px rgba(20, 24, 40, .08); }
     .ok .big { font-size: 46px; }
     small.legal { color: var(--muted); text-align: center; display: block; }
   </style>
 </head>
 <body>
 <main>
+  <a class="back" href="web/">← Volver a la web</a>
   <img class="logo" src="logo.webp" alt="TEAM JMFIT" width="420" height="219">
   <h1>Entrena con un plan hecho para ti</h1>
   <p class="lead">Entrenamiento y nutrición individualizados, con seguimiento semanal y todo en una app.</p>
