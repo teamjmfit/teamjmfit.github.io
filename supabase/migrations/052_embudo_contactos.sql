@@ -13,6 +13,7 @@ alter table public.referrals add column if not exists next_step text check (next
 alter table public.referrals add column if not exists plan text check (plan is null or char_length(plan) <= 60);
 alter table public.referrals add column if not exists call_pref text check (call_pref is null or char_length(call_pref) <= 80);
 alter table public.referrals add column if not exists step_at timestamptz;
+update public.referrals set source = 'web' where code is null and source = 'referido';
 
 -- Alta desde la página pública. Devuelve el id (aleatorio) para poder guardar después la elección del paso final.
 create or replace function public.submit_lead(p_code text, p_name text, p_contact text, p_goal text, p_service text, p_experience text,
