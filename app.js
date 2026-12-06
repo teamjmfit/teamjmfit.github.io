@@ -4841,6 +4841,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     setTimeout(() => modal(t, `<div class="pay-warn"><span class="pw-ic">${ic('euro')}</span>
       <p>Para seguir con tus entrenos, tu nutrición y tus revisiones, renueva tu plan.</p>
       <small class="muted">${c.pay_plan ? esc(c.pay_plan) + ' · ' : ''}${c.pay_amount ? eur(c.pay_amount) : ''}</small>
+      ${payLink(c) ? `${payBtn(c, 'btn primary block')}<small class="muted">Tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses). Cuando termines, pulsa «Ya he pagado» para que tu entrenador lo sepa.</small>` : ''}
       <label>¿Ya lo has pagado? Cuéntame cómo (opcional)<input name="note" maxlength="300" placeholder="Bizum el día 14, transferencia…"></label></div>`, {
       submitLabel: 'Ya he pagado',
       onSubmit: async (f, fd) => { await claimPaid(fd.get('note')); }
@@ -4852,6 +4853,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <div class="pw-lock">🔒</div>
       <h2>No tienes acceso</h2>
       <p>Tu acceso a la app está desactivado ahora mismo. Habla con tu entrenador para reactivarlo.</p>
+      ${payBtn(S.client, 'btn primary block')}
       <form class="stack" data-paid><label>Si ya has pagado, cuéntame cómo (opcional)<input name="note" maxlength="300" placeholder="Bizum el día 14, transferencia…"></label>
         <button class="btn primary block">Ya he pagado</button></form>
       <p class="muted small">Tus datos siguen guardados: puedes descargarlos o pedir su borrado desde ${ic('shield')} Privacidad.</p>
@@ -5162,6 +5164,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const ck = notices.filter(nt => nt.k === 'ck');
     $app.querySelector('.content').innerHTML = `<div class="c-home h2">
       ${ck.map(nt => `<section class="notice n-ck ck-pin ${nt.late ? 'late' : ''}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span><button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button></section>`).join('')}
+      ${notices.filter(nt => nt.k === 'pay' && nt.link).map(nt => `<section class="notice n-pay"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${payBtn(c)}</section>`).join('')}
       ${hero}${rings}
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       ${regHtml}
@@ -5684,7 +5687,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     $app.querySelector('.content').innerHTML = `<div class="c-home">
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
       <div data-pushcard></div>
-      ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${nt.k === 'ck' ? `<button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button>` : ''}</section>`).join('')}
+      ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${nt.k === 'ck' ? `<button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button>` : nt.k === 'pay' ? payBtn(c) : ''}</section>`).join('')}
       <section class="card wk-card" data-po="semana"><div class="wk-head"><b>Esta semana</b>${cw ? `<small>${esc(weekLabel(cw))}</small>` : ''}<span class="grow"></span><span class="wk-n"><b>${doneWeek.length}</b>/${planned || '–'} entrenos</span></div>
         <div class="wk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctW}"><i style="width:${pctW}%"></i></div>
         <div class="weekstrip" data-strip>${stripHtml()}</div></section>
@@ -5815,6 +5818,9 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   // ---------- Avisos al cliente: check-in pendiente (desde el viernes) y renovación del plan (2 días antes, 1 día antes y el día)
   // El entrenador los activa o desactiva por cliente en «Editar cliente».
+  // Enlace de pago de Stripe de su plan (051): tarjeta, Apple Pay o Klarna en 3 plazos
+  const payLink = c => (c && /^https:\/\/[^\s"'<>]+$/.test(String(c.pay_link || '')) ? c.pay_link : '');
+  const payBtn = (c, cls = 'btn small primary') => payLink(c) ? `<a class="${cls}" href="${esc(payLink(c))}" target="_blank" rel="noopener" data-paylink>${ic('euro')} Pagar ahora</a>` : '';
   function clientNotices(c, ckins, wkS, d, t0, st) {
     const out = [];
     if (st) {   // 029: frecuencia por cliente; la tarjeta sale siempre que haya pendiente, la ventana según remind_checkin
@@ -5826,7 +5832,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (c.remind_payment !== false && c.pay_due) {
       const dd = Math.round((new Date(c.pay_due + 'T12:00:00') - new Date(t0 + 'T12:00:00')) / 864e5);
       if (dd >= (S.billing && S.billing.v ? 1 : 0) && dd <= 2) out.push({ k: 'pay', ic: 'euro', t: dd === 0 ? 'Hoy toca renovar tu plan' : dd === 1 ? 'Mañana toca renovar tu plan' : 'Tu plan se renueva en 2 días',
-        s: `${c.pay_plan ? c.pay_plan + ' · ' : ''}${c.pay_amount ? eur(c.pay_amount) + ' · ' : ''}${cap1(fmtDate(c.pay_due, { weekday: 'long', day: 'numeric', month: 'long' }))}. Si ya lo has pagado, ignora este aviso.` });
+        s: `${c.pay_plan ? c.pay_plan + ' · ' : ''}${c.pay_amount ? eur(c.pay_amount) + ' · ' : ''}${cap1(fmtDate(c.pay_due, { weekday: 'long', day: 'numeric', month: 'long' }))}. Si ya lo has pagado, ignora este aviso.`, link: payLink(c) });
     }
     return out;
   }
@@ -5838,7 +5844,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const fresh = list.filter(nt => !seen.includes(nt.k)); if (!fresh.length) return;
     try { localStorage.setItem(key, JSON.stringify(seen.concat(fresh.map(nt => nt.k)))); } catch (e) { /* sin almacenamiento: se volverá a mostrar */ }
     const ck = fresh.some(nt => nt.k === 'ck');
-    modal(fresh.length > 1 ? 'Tienes avisos' : 'Aviso', `<div class="notice-list">${fresh.map(nt => `<div class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></div>`).join('')}</div>`, {
+    modal(fresh.length > 1 ? 'Tienes avisos' : 'Aviso', `<div class="notice-list">${fresh.map(nt => `<div class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${nt.k === 'pay' ? payBtn(c) : ''}</div>`).join('')}</div>`, {
       submitLabel: ck ? 'Hacer check-in ahora' : 'Entendido',
       onSubmit: () => { if (ck) setTimeout(() => checkinForm(c), 60); }
     });

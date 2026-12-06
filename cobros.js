@@ -65,6 +65,8 @@
     });
     return { tar, list, byId: Object.fromEntries(list.map(x => [x.id, x])), T: r.T, P: r.P };
   }
+  // Enlace de pago (Stripe) de su tarifa: solo si paga el precio de la tarifa (con precio pactado, el enlace cobraría otro importe)
+  const linkOf = b => (b && !b.paused && b.t && b.t.pay_link && (b.price_custom == null || Number(b.price_custom) === Number(b.t.price)) ? b.t.pay_link : '');
   function addDays(s, n) { const d = D(s); d.setDate(d.getDate() + n); return iso(d); }
   async function load(force) { return compute(await raw(force)); }
 
@@ -72,7 +74,8 @@
   async function syncClient(bcId) {
     const c = await load(true), b = c.byId[bcId]; if (!b || !b.client_id) return;
     const want = b.paused ? { pay_due: null, pay_plan: null, pay_amount: null } : { pay_due: b.vence || null, pay_plan: b.plan || null, pay_amount: b.cuota };
-    try { await window.DB.update('clients', b.client_id, want); } catch (e) { /* migración 017 sin aplicar */ }
+    try { await window.DB.update('clients', b.client_id, Object.assign({ pay_link: b.paused ? null : linkOf(b) || null }, want)); }
+    catch (e) { try { await window.DB.update('clients', b.client_id, want); } catch (e2) { /* migración 017 sin aplicar */ } }   // sin la 051: sin enlace
   }
   async function syncAll() { const c = await load(true); for (const b of c.list) if (b.client_id) await syncClient(b.id); }
 
@@ -129,7 +132,8 @@
     const body = b.estado === 'VENCIDO'
       ? `Tu plan ${b.plan} venció el ${dmy(b.vence)}. Cuando puedas, renuévalo para seguir con todo al día.`
       : `Te recuerdo que tu plan ${b.plan} se renueva el ${dmy(b.vence)}.`;
-    return `¡Hola ${first}! 👋\n\n${body}\nCuota: ${eur(b.cuota)}${b.method ? ` · ${b.method}` : ''}.\n\nSi ya lo has pagado, ignora este mensaje. ¡Gracias! 💪\nJorge · TEAM JMFIT`;
+    const link = linkOf(b) ? `\n\nPuedes pagar aquí con tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses):\n${linkOf(b)}` : '';
+    return `¡Hola ${first}! 👋\n\n${body}\nCuota: ${eur(b.cuota)}${b.method ? ` · ${b.method}` : ''}.${link}\n\nSi ya lo has pagado, ignora este mensaje. ¡Gracias! 💪\nJorge · TEAM JMFIT`;
   }
   const waUrl = (b, clients) => { const ph = phoneOf(b, clients); return ph ? U().waHref(ph, waText(b)) : ''; };
 
@@ -284,19 +288,22 @@
   // Tarifas oficiales (hoja «Tarifas Oficiales»)
   async function tariffsForm(onDone) {
     const { esc, modal, toast } = U(), DB = window.DB;
-    const c = await load(true);
+    const c = await load(true), hasLink = !c.T.length || 'pay_link' in c.T[0];   // columna de la 051
     const row = t => `<div class="tf-row" data-id="${t.id || ''}"><input data-k="plan" value="${esc(t.plan || '')}" placeholder="Ej: Mensual Entreno" maxlength="80">
       <select data-k="service">${SERVICIOS.map(s => `<option ${t.service === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <input data-k="price" type="number" step="0.01" min="0" inputmode="decimal" value="${t.price != null ? esc(t.price) : ''}" placeholder="€">
       <input data-k="months" type="number" min="1" max="36" value="${esc(t.months || 1)}" title="Meses"><small data-pm></small>
-      <button type="button" class="icon-btn sm" data-del aria-label="Quitar">${U().ic('trash')}</button></div>`;
-    const f = modal('Tarifas oficiales', `<p class="muted small">Plan · servicio · precio · meses que cubre. Cambia un precio y se actualizan las cuotas de quien no tenga precio pactado.</p>
+      <button type="button" class="icon-btn sm" data-del aria-label="Quitar">${U().ic('trash')}</button>
+      ${hasLink ? `<input data-k="link" type="url" value="${esc(t.pay_link || '')}" placeholder="Enlace de pago de Stripe (https://buy.stripe.com/…)" maxlength="300">` : ''}</div>`;
+    const f = modal('Tarifas oficiales', `<p class="muted small">Plan · servicio · precio · meses que cubre. Cambia un precio y se actualizan las cuotas de quien no tenga precio pactado.${hasLink ? ' Con el enlace de pago de Stripe, el cliente ve «Pagar ahora» en sus avisos de renovación y el WhatsApp lo incluye. Si cambias el precio, cambia también el enlace en Stripe.' : ''}</p>
       <div class="tf-head small muted"><span>Plan</span><span>Servicio</span><span>Precio</span><span>Meses</span><span>€/mes · ahorro</span><span></span></div>
       <div data-tf>${c.T.map(row).join('')}</div><button type="button" class="btn small" data-add>${U().ic('plus')} Añadir plan</button>`, {
       submitLabel: 'Guardar tarifas', wide: true,
       onSubmit: async form => {
         const rows = [...form.querySelectorAll('.tf-row')].map((r, i) => ({ id: r.dataset.id || null, plan: r.querySelector('[data-k=plan]').value.trim(), service: r.querySelector('[data-k=service]').value,
-          price: num(r.querySelector('[data-k=price]').value), months: parseInt(r.querySelector('[data-k=months]').value, 10) || 1, position: i })).filter(r => r.plan);
+          price: num(r.querySelector('[data-k=price]').value), months: parseInt(r.querySelector('[data-k=months]').value, 10) || 1, position: i,
+          link: hasLink ? (r.querySelector('[data-k=link]').value || '').trim() : null })).filter(r => r.plan);
+        if (rows.some(r => r.link && !/^https:\/\/[^\s"'<>]+$/.test(r.link))) { toast('Algún enlace de pago no es válido: tiene que empezar por https://', 'err'); return false; }
         if (rows.some(r => r.price == null)) { toast('Falta el precio de algún plan', 'err'); return false; }
         if (new Set(rows.map(r => norm(r.plan))).size !== rows.length) { toast('Hay dos planes con el mismo nombre', 'err'); return false; }
         const keep = new Set(rows.filter(r => r.id).map(r => r.id));
@@ -305,7 +312,7 @@
           await DB.remove('tariffs', t.id);
         }
         for (const r of rows) {
-          const old = r.id && c.T.find(t => t.id === r.id), data = { plan: r.plan, service: r.service, price: r.price, months: r.months, position: r.position };
+          const old = r.id && c.T.find(t => t.id === r.id), data = Object.assign({ plan: r.plan, service: r.service, price: r.price, months: r.months, position: r.position }, hasLink ? { pay_link: r.link || null } : {});
           if (old) { await DB.update('tariffs', r.id, data); if (old.plan !== r.plan) for (const b of c.list.filter(b => b.plan === old.plan)) await DB.update('billing_clients', b.id, { plan: r.plan }); }
           else await DB.insert('tariffs', data);
         }
@@ -445,7 +452,7 @@
   async function seedDemo() {
     const DB = window.DB, t0 = today();
     const T = [['Mensual Entreno', 'Entreno', 70, 1], ['Mensual Nutrición', 'Nutrición', 50, 1], ['Mensual Mixto', 'Mixto', 110, 1], ['Trimestral Entreno', 'Entreno', 180, 3], ['Trimestral Mixto', 'Mixto', 291, 3], ['Semestral Mixto', 'Mixto', 510, 6]];
-    await DB.insert('tariffs', T.map(([plan, service, price, months], i) => ({ plan, service, price, months, position: i })));
+    await DB.insert('tariffs', T.map(([plan, service, price, months], i) => ({ plan, service, price, months, position: i, pay_link: i === 2 ? 'https://buy.stripe.com/test_ejemplo' : null })));
     const cl = (await DB.list('clients')).filter(x => !x.is_template);
     const mk = async (name, plan, months, amount, startAgo, extra = {}) => {
       const client = cl.find(x => x.name === name) || null;
