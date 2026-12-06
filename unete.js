@@ -63,6 +63,8 @@
   });
 
   // ---------- Paso 2: elegir
+  // Pagos online apagados (config.js PAGOS_ONLINE: false): sin «Empezar ya» ni paso de pago
+  if ((window.JMFIT_CONFIG || {}).PAGOS_ONLINE === false) { const e = document.querySelector('[data-go="empezar"]'); if (e) e.remove(); }
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const g = b.dataset.go;
     if (g === 'empezar') { const s = document.querySelector(`[name=svc][value="${data.service || 'Mixto'}"]`); if (s) s.checked = true; updPay(); show('s-pay'); }

@@ -11,5 +11,8 @@ window.JMFIT_CONFIG = {
   // Hoja de Google con la base de alimentos (compartida solo lectura). Se puede cambiar desde la app.
   // Página de citas de Google Calendar para «Agendar llamada» en unete.html (vacío = selector de franjas propio)
   BOOKING_URL: '',
+  // Pagos online con Stripe. false = ocultos (no se enseña «Pagar ahora», ni el enlace en el WhatsApp de cobro, ni «Empezar ya» en unete.html).
+  // Los enlaces siguen guardados en Tarifas: al darse de alta como autónomo basta con poner true.
+  PAGOS_ONLINE: false,
   FOODS_SHEET: '1o1sP7U4-u8y4UKyzuICSbfVi4VPt8d5lTTpEFdyOla4'
 };
