@@ -1502,24 +1502,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   // ---------- Diario / bloc de notas del entrenador por cliente (migración 020; solo lo ve el entrenador)
   const NOTE_TAGS = ['Entreno', 'Nutrición', 'Salud', 'Revisión', 'Llamada', 'Idea'];
-  async function coachNotes(sel) {
-    if (!S.clients) await loadClients();
-    let cid = sel || (() => { try { return localStorage.getItem('jmfit-notes-client') || ''; } catch (e) { return ''; } })();
-    if (cid && !S.clients.some(c => c.id === cid)) cid = '';
-    shell(COACH_NAV, 'notas', `<section class="card row gap wrap notes-pick"><label class="grow">Cliente<select data-nc><option value="">Todos (últimas notas)</option>${S.clients.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></section><div data-notes>${loading()}</div>`, { title: 'Notas' });
-    const host = $app.querySelector('[data-notes]');
-    const draw = () => { const c = S.clients.find(x => x.id === cid); try { localStorage.setItem('jmfit-notes-client', cid); } catch (e) {} return c ? notesBox(c, host) : notesAll(host); };
-    $app.querySelector('[data-nc]').onchange = e => { cid = e.target.value; draw(); };
-    draw();
-  }
-  async function notesAll(host) {
-    const ns = await DB.list('client_notes', { order: ['created_at', 'desc'], limit: 60 }).catch(() => null);
-    if (!ns) { host.innerHTML = '<p class="empty">El diario necesita la actualización 020 de la base de datos.</p>'; return; }
-    const name = id => (S.clients.find(c => c.id === id) || {}).name || '—';
-    host.innerHTML = ns.length ? `<section class="card"><h3>Últimas notas</h3><ul class="notes">${ns.map(n => `<li class="note-fold"><div class="note-h" data-ntog title="Desplegar o plegar"><span class="n-chev">${ic('back')}</span><a href="#/notas/${n.client_id}"><b>${esc(name(n.client_id))}</b></a><small class="muted">${fmtDate(n.note_date, { day: 'numeric', month: 'short', year: 'numeric' })}</small>${n.tag ? `<span class="pill">${esc(n.tag)}</span>` : ''}</div><p class="n-prev">${esc(String(n.body).split('\n')[0])}</p><p class="n-body">${nl2br(n.body)}</p></li>`).join('')}</ul></section>`
-      : `<div class="hero-empty">${ic('edit', 'xl')}<h2>Sin notas todavía</h2><p>Elige un cliente y apunta lo que quieras: cambios que le haces, lo que habláis, ideas para su próximo bloque…</p></div>`;
-    host.querySelectorAll('[data-ntog]').forEach(h => h.onclick = e => { if (!e.target.closest('a')) h.parentNode.classList.toggle('open'); });
-  }
   async function notesBox(c, host) {
     let ns = await DB.list('client_notes', { eq: { client_id: c.id }, order: ['note_date', 'desc'] }).catch(() => null);
     if (!ns) { host.innerHTML = '<p class="empty">El diario necesita la actualización 020 de la base de datos.</p>'; return; }
@@ -4212,25 +4194,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     box.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyNutriForm(byT(b.dataset.copy)));
     box.querySelectorAll('[data-save]').forEach(b => b.onclick = () => saveNutriAsTemplate(S.clients.find(c => c.id === b.dataset.save)));
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const t = byT(b.dataset.del); if (!(await confirmBox(`Se borrará el plan base «${t.name}». Los clientes a los que ya lo copiaste no cambian.`))) return; await safe(() => DB.remove('clients', t.id), 'Plan base borrado'); coachNutriPrograms(); });
-  }
-  async function coachPrograms() {
-    shell(COACH_NAV, 'programas', loading(), { title: 'Programas' });
-    const [clients, allR, programs, weeks] = await Promise.all([loadClients(), DB.list('routines', { order: ['position', 'asc'] }), DB.list('programs', {}), DB.list('program_weeks', {})]);
-    const routines = allR.filter(r => !r.program_week_id);
-    const byClient = {}; routines.forEach(r => { (byClient[r.client_id] = byClient[r.client_id] || []).push(r); });
-    const progInfo = c => {
-      const p = programs.filter(x => x.client_id === c.id && x.status !== 'archived').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]; if (!p) return '';
-      const ws = weeks.filter(w => w.program_id === p.id), cur = currentWeek(ws, [p]), last = ws.sort((a, b) => b.week_no - a.week_no)[0];
-      return ` · ${esc(p.name)}: ${cur ? 'en ' + esc(weekLabel(cur)) : 'sin semana en curso'}${last && !last.published ? ` (S${last.week_no} en borrador)` : ''}`;
-    };
-    const active = clients.filter(c => c.active !== false);
-    const row = c => { const rs = byClient[c.id] || []; const days = rs.filter(r => r.day).map(r => DIAS[r.day].slice(0, 3)); return `<li><a class="lrow" href="#/cliente/${c.id}/rutinas"><span class="grow"><b>${esc(c.name)}</b><small>${rs.length ? `${rs.length} rutina${rs.length > 1 ? 's' : ''}${days.length ? ' · ' + days.join(', ') : ''}` : 'Sin rutinas todavía'}${progInfo(c)}</small></span>${rs.length ? '' : '<span class="pill">Pendiente</span>'}</a></li>`; };
-    const sin = active.filter(c => !(byClient[c.id] || []).length), con = active.filter(c => (byClient[c.id] || []).length);
-    $app.querySelector('.content').innerHTML = `${PROGRAM_TABS('rutinas')}
-      <p class="muted small">Toca un cliente para editar sus rutinas. Dentro puedes convertirlas en un programa por semanas y crear cada semana nueva con progresión automática o descarga.</p>
-      ${active.length ? `${sin.length ? `<section class="card flush"><h3 class="pad">Sin rutinas (${sin.length})</h3><ul class="list">${sin.map(row).join('')}</ul></section>` : ''}
-      ${con.length ? `<section class="card flush"><h3 class="pad">Con rutinas (${con.length})</h3><ul class="list">${con.map(row).join('')}</ul></section>` : ''}`
-      : `<div class="hero-empty">${ic('dumbbell', 'xl')}<h2>Aún no tienes clientes activos</h2><a class="btn primary" href="#/clientes">Ir a Clientes</a></div>`}`;
   }
 
   // ---------- Revisiones: bandeja de check-ins

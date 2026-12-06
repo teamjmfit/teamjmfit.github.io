@@ -9,7 +9,7 @@ lo que hay en el repositorio es exactamente lo que se sirve.
 | Archivo | Qué hace |
 |---|---|
 | `index.html` | Carga los scripts en orden |
-| `config.js` | URL y clave pública de Supabase (la clave pública es segura: los permisos los pone la base de datos) |
+| `config.js` | URL y clave pública de Supabase (la clave pública es segura: los permisos los pone la base de datos). `PAGOS_ONLINE: false` oculta los pagos con Stripe hasta el alta de autónomo |
 | `exercises.js` | Catálogo de ejercicios de ejemplo (modo demo) |
 | `data.js` | Capa de datos: Supabase en producción, `localStorage` en modo demo |
 | `app.js` | Interfaz completa (entrenador y cliente) |
