@@ -7,7 +7,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
   const seg = document.querySelector('[data-seg]'), prices = document.querySelector('[data-prices]');
-  seg.addEventListener('click', e => {
+  if (seg && prices) seg.addEventListener('click', e => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     seg.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
     prices.dataset.sel = b.dataset.p;

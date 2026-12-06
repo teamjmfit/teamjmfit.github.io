@@ -111,6 +111,9 @@ p { margin: 0 0 12px; }
 .pay-note { margin-top: 22px; background: var(--gold-soft); border-radius: 18px; padding: 18px 22px; font-size: 15px; }
 .pay-note p:last-child { margin: 0; color: var(--muted); }
 
+.plans .plan-t { font: 800 44px/1 var(--head); text-transform: uppercase; margin-bottom: 10px; }
+.plans p:last-child { color: var(--muted); font-size: 15px; margin: 0; }
+
 /* app */
 .sec.dark { background: var(--ink); color: #fff; }
 .sec.dark .kicker { color: var(--gold); }
