@@ -2473,3 +2473,7 @@ body[data-role=client] .content { overscroll-behavior-y: contain; }
 .ref-leads li { flex-wrap: wrap; }
 .ref-leads li > .grow { flex: 1 1 260px; min-width: 0; }
 .ref-leads .ref-step { display: inline-block; margin: 4px 0 2px; font-size: 12px; white-space: normal; border-radius: 10px; line-height: 1.35; }
+
+/* 06/12 · Inicio del cliente: «Registrar hoy» dentro de «Tu registro» */
+.wr-card .wr-today { margin: 12px 0 4px; }
+.wr-card .wr-sub { margin: 12px 0 6px; }

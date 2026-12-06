@@ -3325,7 +3325,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         const vz = VZ.map(v => v.html).join(''); if (!LP) return vz; if (!LP.inner || !vz) return vz + LP.html;
         const k = vz.lastIndexOf('</section>'); return (LP.sug || '') + vz.slice(0, k) + LP.inner + vz.slice(k); })()}</div>
       <div data-po="peso">${wpts.length > 1 ? `<section class="card" data-wchart><h3>Peso diario</h3><div class="np-plans wc-rng">${WR.map(([k, l]) => `<button type="button" class="chip ${k === wr ? 'on' : ''}" data-wr="${k}">${l}</button>`).join('')}</div><div data-wc></div><p class="muted small">Cada punto es un día que se pesó (o su check-in). La media de cada semana está en «Semana a semana».</p></section>` : ''}
-      </div><div data-po="bienestar">${hasFat && !asCoach && see('bienestar') ? `<section class="card"><h3>Fatiga, estrés y energía</h3>${multiChart(labels, [
+      </div><div data-po="bienestar">${false && hasFat && !asCoach && see('bienestar') ? `<section class="card"><h3>Fatiga, estrés y energía</h3>${multiChart(labels, [
         { name: 'Fatiga central', cls: 's3', vals: rows.map(r => r.fatigue) },
         { name: 'Estrés', cls: 's4', vals: rows.map(r => r.stress) },
         { name: 'Energía', cls: 's2', vals: rows.map(r => r.energy) }], { min: 1, max: 10, label: 'Fatiga, estrés y energía (1-10)' })}<p class="muted small">Escala 1-10 de cada check-in semanal.</p></section>` : ''}
@@ -3333,7 +3333,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         ${rows.slice().reverse().slice(0, 16).map(r => `<tr><td>${fmtDate(r.wk)}</td><td><b>${r.avg != null ? fmtKg(r.avg) : '–'}</b>${r.n > 1 ? `<small class="muted"> (${r.n})</small>` : ''}</td><td class="${r.delta == null ? '' : r.delta < 0 ? 'dn' : 'up'}">${sgn(r.delta)}</td>${target != null ? `<td><span class="pill ${vsT(r.delta) === 'ok' ? 'green' : vsT(r.delta) ? 'amber' : ''}">${r.delta == null ? '–' : sgn(r.delta - target)}</span></td>` : ''}<td>${r.fatigue != null ? fmtKg(r.fatigue) : '–'}</td><td>${r.energy != null ? fmtKg(r.energy) : '–'}</td><td>${r.diet != null ? fmtKg(r.diet) : '–'}</td><td>${r.steps != null ? Math.round(r.steps).toLocaleString('es-ES') : '–'}</td></tr>`).join('')}
       </tbody></table></div>${target != null ? '<p class="muted small pad">«vs objetivo»: diferencia entre lo que ha cambiado y lo que se buscaba esa semana (verde = dentro de ±0,2 kg).</p>' : ''}</section>` : ''}
       </div>
-      <div data-po="evolucion">${EX ? EX.html : ''}${perfHtml()}</div>
+      <div data-po="evolucion">${EX ? EX.html : ''}${asCoach ? perfHtml() : ''}</div>
       <div data-po="volumen">${volHtml}</div>
       <div data-po="programa">${weeksHtml()}</div>
       <div data-po="marcas">${prs.length && !asCoach && see('marcas') ? `<section class="card"><h3>Mejores marcas</h3><ul class="prs">${prs.map(([n, b]) => `<li><span>${esc(n)}</span><b>${fmtKg(b.w)} kg × ${b.r}</b><small>1RM est. ${Math.round(b.e1)} kg</small></li>`).join('')}</ul></section>` : ''}
@@ -5146,7 +5146,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const aW = avgOf(thisW, 'weight'), aW0 = avgOf(lastW, 'weight'), aS = avgOf(thisW, 'sleep_h'), aP = avgOf(thisW, 'steps');
     const dW = aW != null && aW0 != null ? Math.round((aW - aW0) * 10) / 10 : null;
     const dots = [0, 1, 2, 3, 4, 5, 6].map(k => { const ds = addDays(wkS, k), x = dmW.find(y => y.date === ds); return `<i class="${x && x.weight != null ? 'w' : ''} ${x && x.sleep_h != null ? 's' : ''} ${ds === t0 ? 'hoy' : ''} ${ds > t0 ? 'fut' : ''}" title="${esc(DIAS[k + 1])}"><small>${DIAS_C[k + 1]}</small></i>`; }).join('');
-    const weekReg = `<section class="card wr-card"><div class="row"><h3 class="grow">Registro de esta semana</h3><small class="muted">${thisW.filter(x => x.weight != null).length}/${d} días con peso</small></div>
+    const weekReg = `<section class="card wr-card"><div class="row"><h3 class="grow">Tu registro</h3><small class="muted">${thisW.filter(x => x.weight != null).length}/${d} días con peso</small></div><!--REG--><p class="wr-sub muted small">Media de esta semana</p>
       <div class="wr-tiles"><div><small>Peso medio</small><b>${aW != null ? esc(fmtKg(Math.round(aW * 10) / 10)) : '–'}<em> kg</em></b><span class="${dW == null ? '' : dW > 0 ? 'up' : dW < 0 ? 'dn' : ''}">${dW == null ? (aW != null ? 'sin semana anterior' : 'apunta tu peso') : (dW > 0 ? '+' : '') + esc(fmtKg(dW)) + ' kg vs sem. pasada'}</span></div>
         <div><small>Sueño medio</small><b>${aS != null ? esc(fmtKg(Math.round(aS * 10) / 10)) : '–'}<em> h</em></b><span>${aS == null ? 'apunta tus horas' : aS >= 7 ? 'bien 👍' : 'intenta llegar a 7 h'}</span></div>
         <div><small>Pasos medios</small><b>${aP != null ? Math.round(aP).toLocaleString('es-ES') : '–'}</b><span>al día</span></div></div>
@@ -5159,15 +5159,14 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <a class="fh-ring" href="#/progreso"><div class="rg">${ringSvg(moPct == null ? 0 : moPct / 100)}<div><span><b>${moPct == null ? '–' : moPct + '%'}</b><small>${moPl ? moDn + ' de ' + moPl : 'sin plan'}</small></span></div></div><span>Cumplimiento del mes</span></a></div>`;
     const tile = (k, l, unit, svg) => `<button type="button" class="fh-reg" data-reg="${k}">${svg}<span class="l">${l}</span><span class="v ${m[k] != null ? 'ok' : ''}">${m[k] != null ? esc(k === 'steps' ? Number(m[k]).toLocaleString('es-ES') : fmtKg(m[k])) + (unit ? ' ' + unit : '') : '+ ' + unit}</span></button>`;
     const S18 = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    const regHtml = `<section class="fh-regs" aria-label="Registrar hoy"><h3>Registrar hoy</h3><div>${tile('weight', 'Peso', 'kg', S18('<path d="M6 3h12l2 6H4zM4 9v12h16V9M9 14h6"/>'))}${tile('steps', 'Pasos', '', S18('<path d="M9 4c-2 0-3 2-3 5s2 4 2 7v3h4v-3c0-3 1-3 1-7s-1-5-4-5zM17 8c1 0 2 1 2 3s-1 3-1 5v3h-3"/>'))}${tile('sleep_h', 'Sueño', 'h', S18('<path d="M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z"/>'))}</div></section>`;
+    const regHtml = `<div class="fh-regs wr-today" aria-label="Registrar hoy"><div>${tile('weight', 'Peso', 'kg', S18('<path d="M6 3h12l2 6H4zM4 9v12h16V9M9 14h6"/>'))}${tile('steps', 'Pasos', '', S18('<path d="M9 4c-2 0-3 2-3 5s2 4 2 7v3h4v-3c0-3 1-3 1-7s-1-5-4-5zM17 8c1 0 2 1 2 3s-1 3-1 5v3h-3"/>'))}${tile('sleep_h', 'Sueño', 'h', S18('<path d="M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z"/>'))}</div></div>`;
     const ck = notices.filter(nt => nt.k === 'ck');
     $app.querySelector('.content').innerHTML = `<div class="c-home h2">
       ${ck.map(nt => `<section class="notice n-ck ck-pin ${nt.late ? 'late' : ''}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span><button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button></section>`).join('')}
       ${notices.filter(nt => nt.k === 'pay' && nt.link).map(nt => `<section class="notice n-pay"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${payBtn(c)}</section>`).join('')}
       ${hero}${rings}
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
-      ${regHtml}
-      ${weekReg}
+      ${weekReg.replace('<!--REG-->', regHtml)}
       <div data-po="avisos"><div data-pushcard></div>
       ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></section>`).join('')}</div>
     </div>`;
@@ -5685,8 +5684,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       return `<button type="button" data-dsel="${n}" aria-pressed="${n === sel}" aria-label="${esc(DIAS[n])} ${+ds.slice(8)}${nm ? ': ' + esc(nm) : ''}" class="${n === d ? 'today' : ''} ${n === sel ? 'sel' : ''} ${has || hasEv ? 'has' : ''} ${did ? 'did' : ''}"><small>${DIAS_C[n]} ${+ds.slice(8)}</small><span class="ws-n">${did ? '✓ ' : ''}${nm ? esc(nm) : 'Descanso'}</span></button>`; }).join('');
     $app.querySelector('.content').innerHTML = `<div class="c-home">
       ${pending ? `<a class="resume" href="#/entreno/${esc(pending.routine_id)}">${ic('play')}<span class="grow"><b>Tienes un entreno a medias</b><small>${esc(pending.routine_name)} · empezado ${ago(pending.started_at)}</small></span><span class="btn small primary">Continuar</span></a>` : ''}
-      <div data-pushcard></div>
-      ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${nt.k === 'ck' ? `<button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button>` : nt.k === 'pay' ? payBtn(c) : ''}</section>`).join('')}
       <section class="card wk-card" data-po="semana"><div class="wk-head"><b>Esta semana</b>${cw ? `<small>${esc(weekLabel(cw))}</small>` : ''}<span class="grow"></span><span class="wk-n"><b>${doneWeek.length}</b>/${planned || '–'} entrenos</span></div>
         <div class="wk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctW}"><i style="width:${pctW}%"></i></div>
         <div class="weekstrip" data-strip>${stripHtml()}</div></section>

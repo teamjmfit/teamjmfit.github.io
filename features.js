@@ -30,7 +30,7 @@
   }
   // Progreso (entrenador y cliente): métricas diarias de 14 días
   async function progressCard() {
-    var m = location.hash.match(/^#\/(?:cliente\/([^/]+)\/progreso|progreso)$/); if (!m) return;
+    var m = location.hash.match(/^#\/cliente\/([^/]+)\/progreso$/); if (!m) return;   // solo el entrenador: el cliente ya lo ve en su Inicio
     var kpis = document.querySelector('.content .kpis'); if (!kpis || document.querySelector('[data-dmp]') || busy.p) return;
     busy.p = true;
     try {
