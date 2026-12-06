@@ -69,7 +69,7 @@
       <section class="card"><h3>Contactos</h3>${refs.length ? `<ul class="list ref-leads">${refs.map(r => `<li data-r="${r.id}"><span class="grow"><b>${esc(r.name)}</b>${r.goal ? `<small>🎯 ${esc(r.goal)}</small>` : ''}
           ${r.next_step ? `<span class="pill ${STEP[r.next_step][1]} ref-step">${STEP[r.next_step][0]}${r.plan ? ': ' + esc(r.plan) : ''}${r.call_pref ? ': ' + esc(r.call_pref) : ''}</span>` : ''}
           ${[r.service && 'Servicio: ' + r.service, r.experience, r.days_week && r.days_week + ' días/sem'].filter(Boolean).length ? `<small>${esc([r.service && 'Servicio: ' + r.service, r.experience, r.days_week && r.days_week + ' días/sem'].filter(Boolean).join(' · '))}</small>` : ''}
-          ${r.message ? `<small class="ref-note">💬 ${esc(r.message)}</small>` : ''}
+          ${r.message ? `<small class="ref-note">💬 ${esc(r.message)}${r.health_consent ? ' <span class="muted">· ✔ consentimiento salud</span>' : ''}</small>` : ''}
           <small>${r.referrer_client_id ? 'Referido de ' + esc(name(r.referrer_client_id)) : r.source === 'web' ? 'Web / Instagram' : 'Sin código'} · ${ago(r.created_at)} · ${esc(r.contact)}</small>${r.notes ? `<small class="ref-note">📝 ${esc(r.notes)}</small>` : ''}</span>
           <select data-st aria-label="Estado">${STATES.map(([k, l]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
           ${/^\+?[\d\s]{9,}$/.test(r.contact) ? `<a class="icon-btn sm" target="_blank" rel="noopener" href="${esc(wa(r))}" title="WhatsApp">${ic('wa')}</a>` : ''}

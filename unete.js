@@ -50,11 +50,12 @@
     const d = Object.fromEntries(new FormData(f)), err = $('err'); err.textContent = '';
     if (!String(d.name || '').trim() || String(d.contact || '').trim().length < 5) { err.textContent = 'Pon tu nombre y un WhatsApp o correo.'; return; }
     if (!f.consent.checked) { err.textContent = 'Necesito que aceptes la privacidad para poder contactarte.'; return; }
+    if (!f.health.checked) { err.textContent = 'Marca también el consentimiento para los datos de salud (lesiones, molestias…).'; return; }
     if (!url || !key) { err.textContent = 'La página no está configurada todavía.'; return; }
     const btn = f.querySelector('button'); btn.disabled = true;
     try {
       lead = await rpc('submit_lead', { p_code: code || null, p_name: d.name, p_contact: d.contact, p_goal: d.goal || null, p_service: d.service || null,
-        p_experience: d.experience || null, p_days: d.days ? +d.days : null, p_message: d.message || null, p_consent: true, p_hp: d.web || null });
+        p_experience: d.experience || null, p_days: d.days ? +d.days : null, p_message: d.message || null, p_consent: true, p_health_consent: true, p_hp: d.web || null });
       data = d;
       document.querySelector('[data-first]').textContent = String(d.name).trim().split(/\s+/)[0];
       show('s-choose');
