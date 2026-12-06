@@ -5819,7 +5819,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   // ---------- Avisos al cliente: check-in pendiente (desde el viernes) y renovación del plan (2 días antes, 1 día antes y el día)
   // El entrenador los activa o desactiva por cliente en «Editar cliente».
   // Enlace de pago de Stripe de su plan (051): tarjeta, Apple Pay o Klarna en 3 plazos
-  const payLink = c => (c && /^https:\/\/[^\s"'<>]+$/.test(String(c.pay_link || '')) ? c.pay_link : '');
+  const payLink = c => ((window.JMFIT_CONFIG || {}).PAGOS_ONLINE !== false && c && /^https:\/\/[^\s"'<>]+$/.test(String(c.pay_link || '')) ? c.pay_link : '');
   const payBtn = (c, cls = 'btn small primary') => payLink(c) ? `<a class="${cls}" href="${esc(payLink(c))}" target="_blank" rel="noopener" data-paylink>${ic('euro')} Pagar ahora</a>` : '';
   function clientNotices(c, ckins, wkS, d, t0, st) {
     const out = [];

@@ -132,7 +132,7 @@
     const body = b.estado === 'VENCIDO'
       ? `Tu plan ${b.plan} venció el ${dmy(b.vence)}. Cuando puedas, renuévalo para seguir con todo al día.`
       : `Te recuerdo que tu plan ${b.plan} se renueva el ${dmy(b.vence)}.`;
-    const link = linkOf(b) ? `\n\nPuedes pagar aquí con ${(b.months || 1) >= 3 ? 'tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses)' : 'tarjeta o Apple Pay'}:\n${linkOf(b)}` : '';
+    const link = (window.JMFIT_CONFIG || {}).PAGOS_ONLINE !== false && linkOf(b) ? `\n\nPuedes pagar aquí con ${(b.months || 1) >= 3 ? 'tarjeta, Apple Pay o Klarna (en 3 plazos sin intereses)' : 'tarjeta o Apple Pay'}:\n${linkOf(b)}` : '';
     return `¡Hola ${first}! 👋\n\n${body}\nCuota: ${eur(b.cuota)}${b.method ? ` · ${b.method}` : ''}.${link}\n\nSi ya lo has pagado, ignora este mensaje. ¡Gracias! 💪\nJorge · TEAM JMFIT`;
   }
   const waUrl = (b, clients) => { const ph = phoneOf(b, clients); return ph ? U().waHref(ph, waText(b)) : ''; };
