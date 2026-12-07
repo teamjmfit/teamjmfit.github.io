@@ -40,7 +40,7 @@
     .step { background: var(--card); border-radius: 20px; padding: 22px 20px; display: grid; gap: 14px; box-shadow: 0 6px 24px rgba(20, 24, 40, .08); }
     .step h2 { margin: 0; font-size: 22px; text-align: center; }
     .step p { margin: 0; }
-    .choices { display: grid; gap: 10px; }
+    .choices, #call-google { display: grid; gap: 10px; }
     .choice { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: var(--bg); }
     .choice:hover, .choice:focus-visible { border-color: var(--gold); background: var(--gold-soft); }
     .choice .ico { grid-row: span 2; font-size: 28px; text-align: center; }
@@ -137,7 +137,7 @@
   <section class="step" id="s-call" hidden>
     <h2>Agenda tu llamada</h2>
     <div id="call-google" hidden>
-      <p class="lead">Elige el día y la hora que mejor te venga en el calendario de Jorge.</p>
+      <p class="lead">Elige el día y la hora que mejor te venga en el calendario de Jorge. Te llegará la confirmación al correo.</p>
       <a class="btn" id="call-go" href="#" target="_blank" rel="noopener">Ver horas libres</a>
     </div>
     <div id="call-own" class="choices">
@@ -146,8 +146,8 @@
       <label>Franja<select id="call-slot"></select></label>
       <p class="err" id="call-err" role="alert"></p>
       <button type="button" id="call-ok">Reservar llamada</button>
+      <p class="note">Horario: lunes a jueves de 16:00 a 18:00, sábado de 15:00 a 18:00 y domingo por la mañana o por la tarde (hora de Canarias).</p>
     </div>
-    <p class="note">Horario: lunes a jueves de 16:00 a 18:00, sábado de 15:00 a 18:00 y domingo por la mañana o por la tarde (hora de Canarias).</p>
     <button type="button" class="link" data-back>← Volver</button>
   </section>
 
