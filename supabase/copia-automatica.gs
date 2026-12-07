@@ -3,7 +3,7 @@
  *
  * Cada noche descarga todos los datos de la app y:
  *   1) actualiza la hoja «TEAM JMFIT · Copia de seguridad» de tu Drive (una pestaña por tabla), y
- *   2) guarda una copia del día (JSON) en la carpeta «TEAM JMFIT · Copias» (se conservan 90 días).
+ *   2) guarda una copia del día (JSON) en la carpeta «TEAM JMFIT · Copias» (se conservan 30 días).
  *
  * Instalación (una vez): pega la clave de copia en CLAVE_INICIAL, ejecuta «instalar»,
  * acepta los permisos y vuelve a dejar CLAVE_INICIAL vacía. La clave queda en las propiedades
@@ -12,7 +12,7 @@
 const SUPABASE_URL = 'https://ctbliwwthavmamcoekmr.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_AR6M97UM14PnBxpAh0wh6Q_v1uBPj35';   // clave pública de la app
 const CLAVE_INICIAL = '';                                                  // solo para instalar
-const DIAS_A_GUARDAR = 90;
+const DIAS_A_GUARDAR = 30;
 const NOMBRES = {
   clients: 'Clientes', checkins: 'Check-ins', checkin_photos: 'Fotos check-in', daily_metrics: 'Peso diario',
   nutrition_plans: 'Nutrición', meal_plans: 'Planes', meal_blocks: 'Comidas', meal_options: 'Opciones',
