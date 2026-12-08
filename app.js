@@ -820,6 +820,30 @@
     S.ckLate = { t: Date.now(), v }; return v;
   }
   const ckLateTxt = st => `${st.pending.length > 1 ? st.pending.length + ' sin enviar' : 'Sin enviar'} · ${st.late} día${st.late === 1 ? '' : 's'} de retraso`;
+  // ---------- Fin de mesociclo: quién lo termina esta semana o la siguiente, o ya lo terminó sin uno nuevo
+  async function mesoEndMap(clients) {
+    const [progs, weeks] = await Promise.all([DB.list('programs', { order: ['created_at', 'desc'] }).catch(() => []), DB.list('program_weeks', { gte: { start_date: addDays(today(), -120) }, limit: 5000 }).catch(() => [])]);
+    const mon = mondayOf(today()), next = addDays(mon, 7), v = {};
+    clients.filter(c => c.active && !c.is_template).forEach(c => {
+      const p = (progs || []).filter(x => x.client_id === c.id && x.status !== 'archived').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      if (!p || !p.meso_weeks) return;
+      const ws = (weeks || []).filter(w => w.program_id === p.id); if (!ws.length) return;
+      const last = ws.reduce((a, w) => (w.start_date > a.start_date ? w : a));
+      const end = addDays(last.start_date, 6);
+      if (last.start_date === mon) v[c.id] = { k: 'now', end, t: 'Termina el meso esta semana' };
+      else if (last.start_date === next) v[c.id] = { k: 'next', end, t: 'Termina el meso la semana que viene' };
+      else if (last.start_date < mon && last.start_date >= addDays(mon, -28)) v[c.id] = { k: 'done', end, t: 'Meso terminado sin uno nuevo' };
+    });
+    return v;
+  }
+  const MESO_PILL = { now: 'red', next: 'amber', done: 'red' };
+  async function mesoEndCard(stack, clients) {
+    const me = await mesoEndMap(clients), cs = clients.filter(c => me[c.id]).sort((a, b) => me[a.id].end.localeCompare(me[b.id].end));
+    let sec = stack.querySelector('[data-mesoend]');
+    if (!cs.length) { if (sec) sec.remove(); return; }
+    if (!sec) { sec = document.createElement('section'); sec.className = 'card'; sec.dataset.mesoend = ''; stack.prepend(sec); }
+    sec.innerHTML = `<h3>🔁 Mesociclos que terminan <small class="muted">${cs.length}</small></h3><ul class="list">${cs.map(c => `<li><span class="pill ${MESO_PILL[me[c.id].k]}">${me[c.id].k === 'next' ? 'próxima' : me[c.id].k === 'now' ? 'esta' : 'acabado'}</span><span class="grow"><a href="#/cliente/${c.id}/rutinas">${esc(c.name)}</a><small>${esc(me[c.id].t)} · último día ${esc(fmtDate(me[c.id].end, { weekday: 'short', day: 'numeric', month: 'short' }))}</small></span></li>`).join('')}</ul><p class="muted small">Prepara el siguiente (o pídemelo) para que no se queden sin plan.</p>`;
+  }
   // Descartar los pendientes de un cliente (solo el entrenador): sigue directamente con el siguiente periodo
   function ckSkip(c, st, done) {
     const a = st.pending[0], b = st.pending[st.pending.length - 1];
@@ -883,7 +907,7 @@
     drawActivity($app.querySelector('[data-act]'), feed);
     {
       const stack = $app.querySelector('.content .stack');
-      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
+      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); mesoEndCard(stack, clients).catch(e => console.warn('meso', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
       if (window.JMForms) extras(); else window.addEventListener('load', extras, { once: true });   // scripts aún cargando
     }
     // cobros (no bloquea)
@@ -971,10 +995,11 @@
     }
     const tri = await triage(act, sessions).catch(e => { console.warn('triaje', e); return null; });
     const late = await ckLateMap(clients).catch(() => ({}));
+    const mend = await mesoEndMap(clients).catch(() => ({}));
     const tv = c => (tri && tri[c.id]) || null;
     const row = (c, why) => { const t = tv(c), off = !!(c.ui_prefs && c.ui_prefs.tri_off); return `<li data-tri="${t ? t.lv : ''}" class="${off ? 'tri-offrow' : ''}">${why && c.user_id ? `<button type="button" class="tri-tg ${off ? '' : 'on'}" data-trioff="${c.id}" title="${off ? 'No cuenta en el semáforo: tócalo para que vuelva a contar' : 'Cuenta en el semáforo: tócalo para quitarlo'}" aria-pressed="${!off}">🚦<small>${off ? 'No cuenta' : 'Cuenta'}</small></button>` : ''}<a href="#/cliente/${c.id}"><span class="av ${t && c.active ? 'tri-' + t.lv : ''}" data-cava="${c.id}">${initials(c.name)}</span>
         <span class="grow"><b>${esc(c.name)}</b><small>${esc(c.service || 'Sin servicio')}${c.goal ? ' · ' + esc(c.goal) : ''}</small>${why && t && t.why.length ? `<span class="tri-why">${t.why.map(w => `<i class="tri-${w[0]}">${esc(w[1])}</i>`).join('')}</span>` : ''}</span>
-        <span class="right"><small>${last[c.id] ? 'Entrenó ' + ago(last[c.id]) : nutriOnly(c) ? 'Solo nutrición' : 'Sin entrenos recientes'}</small>${c.user_id ? '' : '<span class="pill amber">invitación pendiente</span>'}${late[c.id] ? '<span class="pill amber">check-in atrasado</span>' : ''}${privPill(c)}</span></a></li>`; };
+        <span class="right"><small>${last[c.id] ? 'Entrenó ' + ago(last[c.id]) : nutriOnly(c) ? 'Solo nutrición' : 'Sin entrenos recientes'}</small>${c.user_id ? '' : '<span class="pill amber">invitación pendiente</span>'}${late[c.id] ? '<span class="pill amber">check-in atrasado</span>' : ''}${mend[c.id] ? `<span class="pill ${MESO_PILL[mend[c.id].k]}" title="${esc(mend[c.id].t)}">${mend[c.id].k === 'next' ? 'fin de meso: próxima semana' : mend[c.id].k === 'now' ? 'fin de meso: esta semana' : 'meso terminado'}</span>` : ''}${privPill(c)}</span></a></li>`; };
     const list = (cs, why) => `<section class="card flush"><ul class="list big" data-list>${cs.map(c => row(c, why)).join('')}</ul></section>`;
     const inApp = act.filter(c => c.user_id), pend = act.filter(c => !c.user_id);
     const LV = [['red', '🔴 Atender ya', 'Más de 3 días sin datos, molestias o caída de rendimiento'], ['amber', '🟡 Vigilar', 'Entreno fallado, peso raro o estancado'], ['green', '🟢 Bien', 'Cumpliendo y progresando']];
