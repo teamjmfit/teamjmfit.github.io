@@ -52,6 +52,7 @@
     .chips input:checked + span { background: var(--gold); border-color: var(--gold); color: #fff; }
     .chips input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
     .note { font-size: 13px; color: var(--muted); text-align: center; }
+    #call-direct { font-size: 15px; margin: 0; } #call-direct a { color: var(--gold); font-weight: 700; }
     .link { all: unset; cursor: pointer; color: var(--muted); text-align: center; font-size: 14px; text-decoration: underline; }
     .link:hover { color: var(--gold); }
     a.btn { display: block; text-align: center; text-decoration: none; font: 700 16px/1 system-ui, sans-serif; background: var(--gold); color: #fff; border-radius: 999px; padding: 16px; box-shadow: 0 8px 22px rgba(154, 111, 31, .28); }
@@ -77,6 +78,7 @@
     <li>🍽️ Plan de nutrición por comidas, con opciones</li>
     <li>📊 Revisión semanal: ajusto tu plan según tus datos</li>
   </ul>
+  <p class="note" id="call-direct">¿Prefieres hablar antes? <a href="https://calendar.app.google/r5fXV2pbBhBu5jx69" target="_blank" rel="noopener">📅 Agenda una llamada gratis</a></p>
   <form id="f" novalidate>
     <label>Tu nombre<input name="name" autocomplete="name" required maxlength="80"></label>
     <label>WhatsApp o correo<input name="contact" autocomplete="tel" required maxlength="120" placeholder="600 000 000 o tu@correo.com"></label>
