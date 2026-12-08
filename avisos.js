@@ -14,7 +14,7 @@
     const s = window.DB && DB.session ? await DB.session().catch(() => null) : null;
     const h = { 'Content-Type': 'application/json' };
     if (s && s.access_token) h.Authorization = 'Bearer ' + s.access_token;
-    const r = await fetch(FN, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ job }, extra || {})) });
+    const r = await fetch(FN, { method: 'POST', headers: h, keepalive: job === 'rest', body: JSON.stringify(Object.assign({ job }, extra || {})) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || 'No se pudo contactar con el servidor de avisos');
     return j;
@@ -75,5 +75,15 @@
     on: 'Activados en este móvil.',
     off: 'Desactivados en este móvil.'
   };
-  window.JMPush = { state, enable, disable, test, prepare, TXT, supported };
+  // Descanso: si el entreno se queda en segundo plano (pantalla bloqueada, otra app), el servidor avisa al terminar
+  let restSent = 0;
+  function restCheck() {
+    if (!live() || !supported() || Notification.permission !== 'granted') return;
+    const end = window.JMRestEnd || 0;
+    if (document.visibilityState === 'hidden' && end > Date.now() + 3000) { if (restSent !== end) { restSent = end; call('rest', { end }).catch(() => { restSent = 0; }); } }
+    else if (restSent) { restSent = 0; call('rest', { cancel: true }).catch(() => {}); }
+  }
+  document.addEventListener('visibilitychange', restCheck);
+  window.addEventListener('pagehide', restCheck);
+  window.JMPush = { state, enable, disable, test, prepare, TXT, supported, restCheck };
 })();

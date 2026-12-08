@@ -6226,11 +6226,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <div class="rest-big"><b data-rt>0:00</b><p>${cur ? 'Después: ' + esc(cur.e.name) + ', serie ' + (cur.si + 1) : ''}</p></div>
         <button class="sm-btn alt done-btn" data-skip>Seguir ya</button></div>`;
       bindExit();
-      const t = $app.querySelector('[data-rt]'), end = () => { swRest = null; drawWorkoutSimple(w); };
+      const t = $app.querySelector('[data-rt]'), end = () => { swRest = null; window.JMRestEnd = 0; drawWorkoutSimple(w); };
       const upd = () => { const l = Math.max(0, Math.round((swRest.end - Date.now()) / 1000)); t.textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; if (l <= 0) { beep(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); end(); } };
       swIv = setInterval(upd, 400); upd(); $app.querySelector('[data-skip]').onclick = end; return;
     }
-    swRest = null;
+    swRest = null; window.JMRestEnd = 0;
     if (!cur) {   // todo hecho
       $app.innerHTML = `<div class="sw"><div class="sw-top">${exit}</div>${bar}<div class="rest-big"><span style="font-size:72px">🎉</span><p><strong style="font-size:34px;color:var(--text)">¡Has terminado!</strong><br>${nDone} series hechas.</p></div>
         <button class="sm-btn done-btn" data-fin>Terminar entreno</button></div>`;
@@ -6262,7 +6262,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       if (s.w !== '' && !isNaN(+s.w)) e.sets.slice(si + 1).forEach(x => { if (x.w === '' && !x.done) x.w = s.w; });
       if (navigator.vibrate) navigator.vibrate(30);
       const more = w.ex.some(x => x.sets.some(y => !y.done));
-      if (more && e.rest > 0) swRest = { end: Date.now() + Math.min(e.rest, 180) * 1000 };
+      if (more && e.rest > 0) { swRest = { end: Date.now() + Math.min(e.rest, 180) * 1000 }; window.JMRestEnd = swRest.end; }
       saveWorkout(w); drawWorkoutSimple(w);
     };
     const un = $app.querySelector('[data-undo]');
@@ -6354,8 +6354,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     m.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => apply(alts[+b.dataset.alt], m.querySelector('[name=why]').value));
   }
 
-  function startRest(sec, next) { restTimer = { end: Date.now() + sec * 1000, total: sec, next }; bindRest(); }
-  function stopRest() { if (restTimer && restTimer.iv) clearInterval(restTimer.iv); restTimer = null; const r = document.querySelector('[data-rest]'); if (r) r.hidden = true; }
+  function startRest(sec, next) { restTimer = { end: Date.now() + sec * 1000, total: sec, next }; window.JMRestEnd = restTimer.end; bindRest(); }
+  function stopRest() { if (restTimer && restTimer.iv) clearInterval(restTimer.iv); restTimer = null; window.JMRestEnd = 0; if (window.JMPush && JMPush.restCheck) JMPush.restCheck(); const r = document.querySelector('[data-rest]'); if (r) r.hidden = true; }
   function bindRest() {
     const box = document.querySelector('[data-rest]'); if (!box || !restTimer) return;
     box.hidden = false;
