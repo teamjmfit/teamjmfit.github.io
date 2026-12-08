@@ -1,5 +1,5 @@
 // TEAM JMFIT · service worker: abre la app al instante desde el móvil y la actualiza en segundo plano.
-const CACHE = 'jmfit-v156';
+const CACHE = 'jmfit-v157';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'exercises.js', 'data.js', 'cobros.js', 'app.js',
   'fix.js', 'invite.js', 'features.js', 'nutri.js', 'backup.js', 'forms.js', 'carga.js', 'cambios.js', 'mayores.js', 'referidos.js', 'checkins.js', 'avisos.js', 'analisis.js', 'postentreno.js', 'meso.js', 'analitica.js', 'objetivos.js', 'splash.js', 'manifest.json', 'icon-192.png', 'logo.webp', 'coach.webp', 'coach-cara.webp'];
 // Archivos de fuera que no cambian nunca (versión fija): se guardan una vez
@@ -32,7 +32,7 @@ self.addEventListener('fetch', e => {
 // Avisos (migración 032): se muestran aunque la app esté cerrada; al tocarlos se abre la app en su pantalla
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'TEAM JMFIT', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'TEAM JMFIT', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || undefined, renotify: !!d.rest, vibrate: d.rest ? [300, 120, 300, 120, 300] : undefined, silent: false, requireInteraction: false, data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

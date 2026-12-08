@@ -6,6 +6,9 @@
 //  · reviewed — lo lanza la base de datos cuando el entrenador marca un check-in como revisado o le responde: aviso al cliente.
 //              También (046) el aviso de renovación del plan: 2 días antes, el día antes, el mismo día y, si vence, a diario (30 días).
 //  · key     — devuelve la clave pública para dar de alta un móvil.
+//  · rest    — con la sesión del usuario: {end} = fin del descanso (ms). Si a esa hora sigue siendo su último descanso
+//              (push_log «rest:<uid>», sent_at = fin), le manda «Descanso terminado». {cancel: true} lo anula.
+//              La app lo pide solo cuando el entreno queda en segundo plano y lo anula al volver.
 //  · test    — con la sesión del usuario (Authorization: Bearer …): le manda a él un aviso de prueba.
 // Todos son seguros aunque alguien los llame a mano: solo se manda lo que toca y nunca dos veces (push_log).
 // Las claves VAPID se generan aquí la primera vez y se guardan en push_vapid (solo el servidor las lee).
@@ -302,6 +305,49 @@ async function test(db: any, req: Request) {
   return { ok: true, sent: await sendTo(db, [u.id], msg) };
 }
 
+// ---------- Fin del descanso con la app en segundo plano
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const HOP = 120e3;   // cada ejecución espera como mucho 2 min (límite de tiempo de las funciones); si falta más, se relanza
+// deno-lint-ignore no-explicit-any
+async function restFire(db: any, uid: string, end: number) {
+  const wait = end - Date.now();
+  if (wait > HOP) {
+    await sleep(HOP);
+    const url = (Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/avisos", k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + k }, body: JSON.stringify({ job: "rest_hop", uid, end }) }).catch(() => {});
+    return;
+  }
+  if (wait > 0) await sleep(wait);
+  const { data } = await db.from("push_log").select("sent_at").eq("key", "rest:" + uid).maybeSingle();
+  if (!data || new Date(data.sent_at).getTime() !== end) return;   // anulado o sustituido por otro descanso
+  await db.from("push_log").delete().eq("key", "rest:" + uid);
+  await sendTo(db, [uid], { title: "⏱️ ¡Descanso terminado!", body: "Vuelve a la app: te toca la siguiente serie 💪", url: APP + "#/", tag: "rest", rest: true });
+}
+// deno-lint-ignore no-explicit-any
+const bg = (p: Promise<any>) => { const er = (globalThis as Row).EdgeRuntime; if (er && er.waitUntil) er.waitUntil(p); else p.catch(() => {}); };
+// deno-lint-ignore no-explicit-any
+async function rest(db: any, req: Request, body: Row) {
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data } = await db.auth.getUser(tok);
+  const u = data && data.user;
+  if (!u) return { ok: false, error: "sin sesión" };
+  if (body.cancel) { await db.from("push_log").delete().eq("key", "rest:" + u.id); return { ok: true }; }
+  const end = Math.round(Number(body.end));
+  if (!(end > Date.now() + 2000 && end < Date.now() + 10 * 60e3)) return { ok: false, error: "descanso no válido" };
+  await db.from("push_log").upsert({ key: "rest:" + u.id, sent_at: new Date(end).toISOString() });
+  bg(restFire(db, u.id, end));
+  return { ok: true };
+}
+// deno-lint-ignore no-explicit-any
+async function restHop(db: any, req: Request, body: Row) {
+  const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!k || (req.headers.get("authorization") || "") !== "Bearer " + k) return { ok: false };
+  const uid = String(body.uid || ""), end = Math.round(Number(body.end));
+  if (!/^[0-9a-f-]{36}$/i.test(uid) || !(end > 0)) return { ok: false };
+  bg(restFire(db, uid, end));
+  return { ok: true };
+}
+
 if (import.meta.main !== false) Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const out = (o: Row, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -315,6 +361,8 @@ if (import.meta.main !== false) Deno.serve(async req => {
     if (body.job === "reviewed") return out(await reviewed(db, body.id));
     if (body.job === "post") return out(await post(db, body.id));
     if (body.job === "test") return out(await test(db, req));
+    if (body.job === "rest") return out(await rest(db, req, body));
+    if (body.job === "rest_hop") return out(await restHop(db, req, body));
     return out({ error: "trabajo desconocido" }, 400);
   } catch (e) { return out({ error: String((e as Error).message || e) }, 500); }
 });
