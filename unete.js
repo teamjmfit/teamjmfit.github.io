@@ -36,7 +36,7 @@
     if (d.reward) el.append(' · ' + d.reward);
   }).catch(() => {});
 
-  const intro = [...document.querySelectorAll('h1, .lead:not(.step .lead), ul.why, #from')];
+  const intro = [...document.querySelectorAll('h1, .lead:not(.step .lead), ul.why, #from, #call-direct')];
   function show(id) {
     ['f', 's-choose', 's-pay', 's-call', 'ok'].forEach(x => { $(x).hidden = x !== id; });
     intro.forEach(el => { if (id !== 'f') el.hidden = true; });
