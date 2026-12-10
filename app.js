@@ -596,8 +596,10 @@
   async function payAlerts(stack) {
     const all = (S.clients || []).filter(c => !c.is_template && 'grace_days' in c);
     const claims = await DB.list('payment_claims', { eq: { status: 'pendiente' }, order: ['created_at', 'desc'], limit: 50 }).catch(() => []);
-    const rows = all.map(c => ({ c, over: c.pay_due && !c.billing_off && c.remind_payment !== false && c.active !== false ? dayDiff(today(), c.pay_due) : null, k: claims.find(k => k.client_id === c.id) }))
-      .filter(r => (r.over != null && r.over >= 0) || r.k || r.c.access_blocked);
+    // Quien está en pausa en Cobros (sin vencimiento), inactivo o «Sin avisos de pago» no sale aunque tenga el acceso quitado
+    const live = c => c.pay_due && !c.billing_off && c.active !== false;
+    const rows = all.map(c => ({ c, over: live(c) && c.remind_payment !== false ? dayDiff(today(), c.pay_due) : null, k: claims.find(k => k.client_id === c.id) }))
+      .filter(r => (r.over != null && r.over >= 0) || r.k || (r.c.access_blocked && live(r.c)));
     const old = stack.querySelector('[data-payalert]'); if (old) old.remove();
     if (!rows.length) return;
     rows.sort((a, b) => (b.k ? 1 : 0) - (a.k ? 1 : 0) || (b.over ?? -1) - (a.over ?? -1));
@@ -609,13 +611,19 @@
           <span class="va-info">${[due ? cap1(due) : '', r.k ? `avisó ${ago(r.k.created_at)}${r.k.note ? ': «' + esc(r.k.note) + '»' : ''}` : ''].filter(Boolean).join(' · ')}</span></div>
         <div class="va-acts">${r.k ? `<button class="btn small" data-pok="${r.k.id}" title="Pago comprobado">✓ Pagado</button><button class="btn small ghost" data-pno="${r.k.id}" title="No me consta el pago">✕ No consta</button>` : ''}
         ${'access_blocked' in r.c ? `<button class="btn small ${r.c.access_blocked ? 'primary' : 'ghost'}" data-acc="${r.c.id}">${r.c.access_blocked ? 'Reactivar' : 'Quitar acceso'}</button>` : ''}
-        ${r.c.phone ? `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(String(r.c.phone).replace(/\D/g, ''))}" title="WhatsApp">${ic('wa')} Mensaje</a>` : ''}</div></li>`; }).join('')}</ul>
-      <p class="muted small">El cliente ve un aviso diario hasta que registres el pago en tu hoja de cobros. «Quitar acceso» le deja solo una pantalla de «No tienes acceso».</p>`;
+        ${r.c.phone ? `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(String(r.c.phone).replace(/\D/g, ''))}" title="WhatsApp">${ic('wa')} Mensaje</a>` : ''}
+        ${r.k ? '' : `<button class="btn small ghost" data-pdis="${r.c.id}" title="No volver a avisarme de este cliente (puedes deshacerlo en su ficha: «Sin avisos de pago»)">Descartar</button>`}</div></li>`; }).join('')}</ul>
+      <p class="muted small">El cliente ve un aviso diario hasta que registres el pago en Cobros. ¿Lesión o paga el mes que viene? En Cobros → su ficha → «Ampliar / aplazar». «Descartar» lo quita de aquí si ya no sigue.</p>`;
     stack.prepend(sec); clampList(sec, 4);
     const again = async () => { S.clients = null; await loadClients(); payAlerts(stack); };
     const resolve = (id, ok) => (DB.mode !== 'demo' ? DB.rpc('resolve_payment_claim', { p_claim: id, p_ok: ok, p_days: 0 }) : DB.update('payment_claims', id, { status: ok ? 'confirmado' : 'rechazado', resolved_at: new Date().toISOString() }));
     sec.querySelectorAll('[data-pok]').forEach(b => b.onclick = async () => { await safe(() => resolve(b.dataset.pok, true), 'Pago marcado como comprobado. Recuerda apuntarlo en la hoja'); again(); });
     sec.querySelectorAll('[data-pno]').forEach(b => b.onclick = async () => { await safe(() => resolve(b.dataset.pno, false), 'Aviso rechazado'); again(); });
+    sec.querySelectorAll('[data-pdis]').forEach(b => b.onclick = async () => {
+      const c = all.find(x => x.id === b.dataset.pdis);
+      if (!(await confirmBox(`No volverás a ver a ${c.name} en Vencimientos y su app dejará de avisarle de pagar. Si vuelve, quítale «Sin avisos de pago» en su ficha.`, 'Descartar'))) return;
+      await safe(() => DB.update('clients', c.id, { billing_off: true }), 'Descartado'); again();
+    });
     sec.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
       const c = all.find(x => x.id === b.dataset.acc), off = !c.access_blocked;
       if (off && !(await confirmBox(`${c.name} dejará de ver sus entrenos, su nutrición y su calendario hasta que le reactives. ¿Quitarle el acceso?`, 'Quitar acceso'))) return;

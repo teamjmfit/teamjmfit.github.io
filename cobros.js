@@ -147,8 +147,8 @@
 
   // Resumen como el Dashboard del Excel
   function stats(c, year) {
-    const t0 = today(), ym = t0.slice(0, 7), y0 = t0.slice(0, 4), act = c.list.filter(b => !b.paused);
-    const mes = c.P.filter(p => p.paid_on.slice(0, 7) === ym), ano = c.P.filter(p => p.paid_on.slice(0, 4) === y0);
+    const t0 = today(), ym = t0.slice(0, 7), y0 = t0.slice(0, 4), act = c.list.filter(b => !b.paused), PP = c.P.filter(p => !isAmpl(p));
+    const mes = PP.filter(p => p.paid_on.slice(0, 7) === ym), ano = PP.filter(p => p.paid_on.slice(0, 4) === y0);
     const in30 = act.filter(b => b.vence && b.dias != null && b.dias >= 0 && b.dias <= 30);
     const venc = act.filter(b => b.estado === 'VENCIDO' || b.estado === 'AVISAR / PRÓXIMO');
     const frac = c.list.filter(b => Number(b.split_pending) > 0);
@@ -156,7 +156,7 @@
     const sum = a => a.reduce((s, p) => s + Number(p.amount || 0), 0);
     // por meses del año elegido
     const months = MESES.map((_, m) => {
-      const k = `${year}-${String(m + 1).padStart(2, '0')}`, ps = c.P.filter(p => p.paid_on.slice(0, 7) === k);
+      const k = `${year}-${String(m + 1).padStart(2, '0')}`, ps = PP.filter(p => p.paid_on.slice(0, 7) === k);
       const start = `${k}-01`, end = addMonths(start, 1), cut = addDays(end, -6);
       // activos ese mes: con algún pago que cubre el mes; «sin pagar»: activos hoy que ya habían empezado y no tienen ese mes cubierto
       const covered = new Set(c.P.filter(p => p.paid_on < end && p.covers_until && p.covers_until > cut).map(p => p.billing_client_id));
@@ -176,7 +176,7 @@
     return c.list.map(b => ({ b, cells: MESES.map((_, m) => {
       const start = `${year}-${String(m + 1).padStart(2, '0')}-01`, end = addMonths(start, 1), cut = addDays(end, -6);
       const p = b.pays.find(x => x.paid_on < end && x.covers_until && x.covers_until > cut);
-      if (p) return { k: 'ok', t: p.plan || '✔' };
+      if (p) return { k: 'ok', t: isAmpl(p) ? 'Ampliado' : p.plan || '✔' };
       if (start > t0) return { k: '', t: '' };
       if (b.start_date && end <= firstOfMonth(D(b.start_date).getFullYear(), D(b.start_date).getMonth())) return { k: '', t: '' };
       if (!b.start_date && !b.pays.length) return { k: '', t: '' };
@@ -206,6 +206,7 @@
         <label>Importe (€)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required value="${p0.amount != null ? esc(p0.amount) : ''}"></label>
         <label>Método<select name="method">${METODOS.map(m => `<option ${(p0.method || (b0 && b0.method) || 'Bizum') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         <label class="full">Notas<input name="notes" maxlength="500" value="${esc(p0.notes || '')}" placeholder="Ej: pago 1 de 2, cambio de plan…"></label>
+        ${payment ? '' : `<label class="check full" data-clr hidden><input type="checkbox" name="clrpend" checked> <span data-clrt></span></label>`}
         ${payment ? '' : `<label>Queda pendiente (€) <small class="muted">si paga a plazos</small><input name="pending" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0"></label>`}
         <label class="check full" data-chplan hidden><input type="checkbox" name="setplan" checked> <span>Cambiar su plan actual a este</span></label>
       </div>
@@ -215,13 +216,14 @@
       onSubmit: async (form, fd) => {
         const b = c.byId[fd.get('bc')], t = c.tar[fd.get('plan')];
         const amount = num(fd.get('amount')); if (amount == null) { toast('Pon el importe', 'err'); return false; }
-        const row = { billing_client_id: b.id, paid_on: fd.get('paid_on'), plan: t.plan, service: t.service, amount, method: fd.get('method'), covers_until: addMonths(fd.get('paid_on'), t.months), notes: String(fd.get('notes') || '').trim() || null };
+        const row = { billing_client_id: b.id, paid_on: fd.get('paid_on'), plan: t.plan, service: t.service, amount, method: fd.get('method'), covers_until: addMonths(payment ? fd.get('paid_on') : fromOf(b, fd.get('paid_on')), t.months), notes: String(fd.get('notes') || '').trim() || null };
         if (payment) await U().safe(() => DB.update('payments', payment.id, row), 'Pago guardado');
         else await U().safe(() => DB.insert('payments', row), `Pago registrado · cubre hasta ${fd_(row.covers_until)}`);
         const patch = {};
         if (fd.get('setplan') && !form.querySelector('[data-chplan]').hidden) { patch.plan = t.plan; patch.paused = false; if (b.price_custom != null && Number(b.price_custom) !== amount) patch.price_custom = null; }
         if (!payment && b.paused && !patch.plan) patch.paused = false;
         const pend = num(fd.get('pending')); if (!payment && pend != null) patch.split_pending = pend || null;
+        else if (!payment && fd.get('clrpend') && !form.querySelector('[data-clr]').hidden) patch.split_pending = null;
         if (Object.keys(patch).length) await DB.update('billing_clients', b.id, patch);
         await after(b.id, payment ? null : { pago: { cliente: b.name, fecha: row.paid_on, plan: row.plan, importe: amount, metodo: row.method, notas: row.notes || '' } });
         if (onDone) onDone();
@@ -232,14 +234,69 @@
     f.amount.addEventListener('input', () => { touched = true; });
     const upd = () => {
       const b = c.byId[f.bc.value], t = c.tar[f.plan.value];
-      if (!touched) f.amount.value = t ? (b && b.plan === t.plan && b.cuota != null ? b.cuota : t.price) : '';
+      const pv = !payment && b && Number(b.split_pending) > 0 ? Number(b.split_pending) : 0, clr = f.querySelector('[data-clr]');
+      if (clr) { clr.hidden = !pv; f.querySelector('[data-clrt]').textContent = `Con este pago salda lo pendiente (${eur(pv)})`; }
+      const plus = pv && f.clrpend && f.clrpend.checked ? pv : 0;
+      if (!touched) f.amount.value = t ? Math.round(((b && b.plan === t.plan && b.cuota != null ? Number(b.cuota) : Number(t.price)) + plus) * 100) / 100 : '';
       f.querySelector('[data-chplan]').hidden = !b || !t || (b.plan === t.plan && !b.paused);
-      const cover = t && f.paid_on.value ? addMonths(f.paid_on.value, t.months) : null;
-      f.querySelector('[data-cover]').innerHTML = cover ? `Cubre hasta el <b>${fd_(cover)}</b> (${t.months} ${t.months === 1 ? 'mes' : 'meses'}). Su próximo vencimiento y el aviso de su app se actualizan solos.` : '';
+      const from = payment ? f.paid_on.value : fromOf(b, f.paid_on.value), cover = t && f.paid_on.value ? addMonths(from, t.months) : null;
+      f.querySelector('[data-cover]').innerHTML = cover ? `Cubre hasta el <b>${fd_(cover)}</b> (${t.months} ${t.months === 1 ? 'mes' : 'meses'}${from !== f.paid_on.value ? ` desde el ${fd_(from)}, fin de su ampliación` : ''}). Su próximo vencimiento y el aviso de su app se actualizan solos.` : '';
     };
     f.bc.onchange = () => { const b = c.byId[f.bc.value]; if (b && b.plan && !payment) f.plan.value = b.plan; if (b && b.method && !payment) f.method.value = b.method; touched = !!payment; upd(); };
-    f.plan.onchange = () => { if (!payment) touched = false; upd(); }; f.paid_on.oninput = upd;
+    f.plan.onchange = () => { if (!payment) touched = false; upd(); }; f.paid_on.oninput = upd; if (f.clrpend) f.clrpend.onchange = upd;
     upd();
+  }
+
+  // Ampliar el plan sin cobro (lesión, vacaciones…) o aplazar el pago al próximo vencimiento.
+  // Se guarda como un «pago» de 0 € con método «Ampliación»: mueve el vencimiento y quita los avisos, sin contar como ingreso.
+  const AMPL = 'Ampliación';
+  const isAmpl = p => p && p.method === AMPL;
+  // Tras una ampliación o un pago aplazado, el siguiente pago cuenta desde que acaba la ampliación
+  const fromOf = (b, paid) => (b && isAmpl(b.last) && b.last.covers_until > paid ? b.last.covers_until : paid);
+  async function extendForm(bcId, { onDone } = {}) {
+    const { esc, modal, toast } = U(), DB = window.DB;
+    const c = await load(true), b = c.byId[bcId];
+    if (!b) return;
+    if (b.paused || !b.plan) { toast('Está en pausa: ponle un plan en «Plan y datos» antes de ampliar', 'err'); return; }
+    const t0 = today(), base = b.vence && b.vence > t0 ? b.vence : (b.vence || t0);
+    const fd_ = s => fd(s, { day: 'numeric', month: 'short', year: 'numeric' });
+    const f = modal('Ampliar o aplazar', `
+      <p class="muted small">${esc(b.name)} · ${esc(b.plan)} · vence ${b.vence ? fd_(b.vence) : '—'}</p>
+      <div class="np-plans" data-why>
+        <button type="button" class="chip on" data-w="ampl">Ampliar sin cobro</button>
+        <button type="button" class="chip" data-w="aplaza">Aplaza el pago</button></div>
+      <p class="note small" data-help></p>
+      <div class="np-plans" data-quick>${[['1s', '+1 semana'], ['2s', '+2 semanas'], ['1m', '+1 mes'], ['2m', '+2 meses']].map(([v, l]) => `<button type="button" class="chip sm" data-q="${v}">${l}</button>`).join('')}</div>
+      <div class="form-grid">
+        <label>Nuevo vencimiento<input name="until" type="date" required min="${esc(t0)}"></label>
+        <label data-pendl>Queda pendiente (€)<input name="pending" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label class="full">Motivo<input name="notes" maxlength="400" placeholder="Ej: lesión de rodilla 3 semanas"></label>
+      </div>`, {
+      submitLabel: 'Guardar',
+      onSubmit: async (form, fd) => {
+        const until = fd.get('until'); if (!until || until < t0 || (b.vence && until <= b.vence)) { toast('Elige una fecha posterior a su vencimiento actual', 'err'); return false; }
+        const motivo = String(fd.get('notes') || '').trim();
+        const note = (why === 'aplaza' ? 'Pago aplazado' : 'Ampliación sin cobro') + (motivo ? ': ' + motivo : '');
+        const row = { billing_client_id: b.id, paid_on: t0, plan: b.plan, service: b.service, amount: 0, method: AMPL, covers_until: until, notes: note.slice(0, 500) };
+        await U().safe(() => DB.insert('payments', row), `Vence ahora el ${fd_(until)}`);
+        const pend = num(fd.get('pending'));
+        if (why === 'aplaza' && pend != null) await DB.update('billing_clients', b.id, { split_pending: pend || null });
+        await after(b.id); if (onDone) onDone();
+      }
+    });
+    let why = 'ampl';
+    const setWhy = w => {
+      why = w; f.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x.dataset.w === w));
+      f.querySelector('[data-pendl]').hidden = w !== 'aplaza';
+      if (w === 'aplaza') { f.pending.value = (Number(b.split_pending) || 0) + (Number(b.cuota) || 0) || ''; setQ((b.months || 1) + 'm'); }
+      f.querySelector('[data-help]').innerHTML = w === 'aplaza'
+        ? 'Le das el siguiente periodo sin cobrar ahora y queda <b>pendiente</b>. Cuando te pague, regístralo en «Registrar pago» marcando que salda el pendiente.'
+        : 'Lesión, vacaciones o regalo: se alarga su plan sin cobro. Su app no le avisa de pagar hasta la nueva fecha y no cuenta como ingreso.';
+    };
+    const setQ = q => { const n = parseInt(q, 10), add = d => (q.endsWith('s') ? addDays(d, 7 * n) : addMonths(d, n)); let v = add(base); if (v < t0) v = add(t0); f.until.value = v; };
+    f.querySelectorAll('[data-w]').forEach(x => x.onclick = () => setWhy(x.dataset.w));
+    f.querySelectorAll('[data-q]').forEach(x => x.onclick = () => setQ(x.dataset.q));
+    setWhy('ampl'); setQ('2s');
   }
 
   // Ficha de cobro de un cliente (fila de «Base de Clientes»)
@@ -260,7 +317,7 @@
         <label class="full">Correo<input name="email" type="email" maxlength="160" value="${esc(b.email || '')}"></label>
         <label class="full">Su cuenta en la app<select name="client_id"><option value="">— Sin vincular —</option>${clients.filter(x => !used.has(x.id)).map(x => `<option value="${x.id}" ${x.id === b.client_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><small class="muted">Vinculado, le llegan a su app los avisos de renovación.</small></label>
         <label class="full">Notas<textarea name="notes" rows="2" maxlength="1000">${esc(b.notes || '')}</textarea></label>
-      </div><p class="note small" data-cuota></p>`, {
+      </div><p class="note small" data-cuota></p>${bc && !bc.paused ? `<button type="button" class="btn ghost small" data-ext>Ampliar / aplazar vencimiento (lesión, vacaciones, paga el mes que viene…)</button>` : ''}`, {
       submitLabel: bc ? 'Guardar' : 'Crear',
       danger: bc ? { label: 'Eliminar', run: async () => {
         if (!(await confirmBox(bc.pays.length ? `Se borrarán ${bc.name} y sus ${bc.pays.length} pagos del registro de cobros. Si solo ha dejado de entrenar, mejor ponle «Inactivo / Pausa».` : `Se borrará la ficha de cobro de ${bc.name}.`, 'Eliminar'))) return;
@@ -283,6 +340,7 @@
     const upd = () => { const t = c.tar[f.plan.value], pc = num(f.price_custom.value);
       f.querySelector('[data-cuota]').textContent = !f.plan.value ? 'En pausa: no cuenta para cobros ni avisos.' : t ? `Cuota que paga: ${eur(pc != null ? pc : t.price)} cada ${t.months === 1 ? 'mes' : t.months + ' meses'}${pc != null && pc !== Number(t.price) ? ` (tarifa ${eur(t.price)})` : ''}.` : ''; };
     f.plan.onchange = upd; f.price_custom.oninput = upd; upd();
+    { const x = f.querySelector('[data-ext]'); if (x) x.onclick = () => { U().closeModal(); extendForm(bc.id, { onDone }); }; }
   }
 
   // Tarifas oficiales (hoja «Tarifas Oficiales»)
@@ -423,13 +481,14 @@
         ${Number(b.split_pending) > 0 ? `<div class="kpi warn"><small>Pendiente fraccionado</small><b class="txt">${eur(b.split_pending)}</b><span>por cobrar</span></div>` : ''}
       </div>
       ${b.notes ? `<p class="note small">📝 ${esc(b.notes)}</p>` : ''}
-      <div class="row gap wrap"><button class="btn primary" data-pay>${ic('plus')} Registrar pago</button><button class="btn" data-edit>${ic('edit')} Plan y datos</button>
+      <div class="row gap wrap"><button class="btn primary" data-pay>${ic('plus')} Registrar pago</button><button class="btn" data-edit>${ic('edit')} Plan y datos</button>${b.paused ? '' : `<button class="btn ghost" data-ext>Ampliar / aplazar</button>`}
         ${wa && !b.paused ? `<a class="btn ghost" target="_blank" rel="noopener" data-wa="${b.id}" href="${esc(wa)}">${ic('wa')} Recordatorio</a>` : ''}</div>
       ${noticeTxt(b) ? `<p class="note small cb-avp">${noticeTxt(b)}</p>` : ''}
       <section class="card flush"><h3 class="pad">Pagos</h3><ul class="cb-list cb-pays">${b.pays.map(p => `<li data-pedit="${p.id}" role="button" tabindex="0"><span class="cb-d">${fd(p.paid_on)}</span>
         <span class="grow"><b>${esc(p.plan || '')}</b><small>${p.method ? esc(p.method) + ' · ' : ''}cubre hasta ${fd(p.covers_until)}${p.notes ? ' · ' + esc(p.notes) : ''}</small></span><b class="cb-amt">${eur(p.amount)}</b></li>`).join('') || '<li class="muted">Aún sin pagos.</li>'}</ul></section>`;
     box.querySelector('[data-pay]').onclick = () => payForm({ bcId: b.id, onDone: re });
     box.querySelector('[data-edit]').onclick = () => bcForm(b, { onDone: re });
+    { const x = box.querySelector('[data-ext]'); if (x) x.onclick = () => extendForm(b.id, { onDone: re }); }
     box.querySelectorAll('[data-wa]').forEach(a => a.addEventListener('click', () => { logWa(b).then(() => setTimeout(re, 400)); }));
     box.querySelectorAll('[data-pedit]').forEach(el => el.onclick = () => payForm({ payment: b.pays.find(p => p.id === el.dataset.pedit), onDone: re }));
   }
