@@ -1617,9 +1617,18 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const focusBox = foR ? `<section class="card focus-card"><div class="row gap wrap"><b class="grow">Enfoque: ${esc(foR.l)} <span class="pill">${esc(foR.tag)}</span></b><a class="small" href="#/cliente/${c.id}/progreso">Objetivo</a></div>
       <p class="small">🏋️ ${esc(foR.train)}</p><p class="small muted">🍽️ ${esc(foR.diet)}</p><p class="small muted">Lo marca el objetivo principal: «${esc(pgR.title)}».</p></section>` : '';
     if (!S.exercises.length) await loadExercises();
-    S.weekSel = S.weekSel || {};
-    const prog = programs.filter(p => p.status !== 'archived').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+    S.weekSel = S.weekSel || {}; S.progSel = S.progSel || {};
+    // Todos sus mesociclos se guardan: por defecto se ve el último creado y se puede elegir cualquier anterior
+    const progsAll = programs.filter(p => p.status !== 'archived').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const liveAll = currentWeek(weeks, programs);
+    const prog = progsAll.find(p => p.id === S.progSel[c.id]) || progsAll[0] || null;
     const pweeks = prog ? weeks.filter(w => w.program_id === prog.id).sort((a, b) => a.week_no - b.week_no) : [];
+    const progState = p => { const ws = weeks.filter(w => w.program_id === p.id); if (!ws.length) return ['', ''];
+      const first = ws.reduce((m, w) => (w.start_date < m ? w.start_date : m), ws[0].start_date), last = ws.reduce((m, w) => (w.start_date > m ? w.start_date : m), ws[0].start_date);
+      if (liveAll && liveAll.program_id === p.id) return ['green', 'en curso'];
+      return first > today() ? ['amber', 'empieza ' + fmtDate(first, { day: 'numeric', month: 'short' })] : addDays(last, 7) <= today() ? ['', 'terminado'] : ['', fmtDate(first, { day: 'numeric', month: 'short' })]; };
+    const progPick = progsAll.length > 1 ? `<div class="np-plans prog-pick"><small class="muted">Mesociclos:</small>${progsAll.map(p => { const [cl, t] = progState(p);
+      return `<button type="button" class="chip sm ${prog && p.id === prog.id ? 'on' : ''}" data-prog="${p.id}">${esc(p.name)}${t ? ` <span class="pill ${cl}">${esc(t)}</span>` : ''}</button>`; }).join('')}</div>` : '';
     const wantFixed = S.weekSel[c.id] === 'fixed';
     const view = prog && !wantFixed ? (pweeks.find(w => w.id === S.weekSel[c.id]) || pweeks[pweeks.length - 1] || null) : null;
     const fixed = allRoutines.filter(r => !r.program_week_id);
@@ -1637,7 +1646,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const progBox = !prog
       ? `<section class="card prog-card"><div class="row gap wrap"><span class="grow"><b>Planificación por bloques</b><small class="muted"><b>Mesociclo</b>: 4 o 6 semanas con la progresión proyectada y descarga automática al final.</small></span>
           <button class="btn small primary" data-meso ${fixed.length ? '' : 'disabled title="Crea antes alguna rutina"'}>${ic('plus')} Crear mesociclo</button></div></section>`
-      : `<section class="card prog-card">
+      : `<section class="card prog-card">${progPick}
           <div class="row gap wrap"><span class="grow"><b>${esc(prog.name)}</b>${prog.meso_weeks ? ` <span class="pill">Mesociclo · ${Math.max(prog.meso_weeks, pweeks.length)} semanas</span>` : ''}<small class="muted">${pweeks.length} semana${pweeks.length === 1 ? '' : 's'} · ${live ? 'el cliente ve ahora la ' + esc(weekLabel(live)) + (prog.meso_weeks ? ` (${live.week_no}/${Math.max(prog.meso_weeks, pweeks.length)})` : '') : 'el cliente ve sus rutinas fijas hasta que publiques una semana ya empezada'}</small></span>
             <button class="btn small ${mesoEnd ? 'primary' : 'ghost'}" data-meso>${ic('plus')} ${prog.meso_weeks ? 'Siguiente mesociclo' : 'Nuevo mesociclo'}</button>
             <button class="btn small ghost" data-editmeso title="Cambiar el nombre o un ejercicio en todas sus semanas">${ic('edit')} Editar ${prog.meso_weeks ? 'mesociclo' : 'bloque'}</button>
@@ -1701,6 +1710,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const edm = box.querySelector('[data-editmeso]'); if (edm) edm.onclick = () => editMeso(c, prog, pweeks, allRoutines, () => tabRoutines(c, box));
     const dms = box.querySelector('[data-delmeso]'); if (dms) dms.onclick = () => deleteMeso(c, prog, pweeks, allRoutines, () => { S.weekSel[c.id] = null; tabRoutines(c, box); });
     box.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { S.weekSel[c.id] = b.dataset.wk; tabRoutines(c, box); });
+    box.querySelectorAll('[data-prog]').forEach(b => b.onclick = () => { S.progSel[c.id] = b.dataset.prog; const lw = liveAll && liveAll.program_id === b.dataset.prog ? liveAll.id : null; S.weekSel[c.id] = lw; tabRoutines(c, box); });
     const au = box.querySelector('[data-auto]');
     if (au) au.onchange = async () => {
       await safe(() => DB.update('programs', prog.id, { auto_repeat: au.checked }), au.checked ? 'Repetición automática activada' : 'Repetición automática desactivada');
@@ -2279,7 +2289,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         if (!fd.get('start')) { toast('Elige la fecha de inicio', 'err'); return false; }
         await safe(() => DB.rpc('create_mesocycle', { p_client: c.id, p_name: String(fd.get('name') || '').trim() || 'Mesociclo', p_start: fd.get('start'), p_weeks: n, p_opts: o, p_from_week: fd.get('src') || null }),
           `Mesociclo creado: ${n - 1} semanas de carga + descarga`);
-        S.weekSel = S.weekSel || {}; S.weekSel[c.id] = null;
+        S.weekSel = S.weekSel || {}; S.weekSel[c.id] = null; if (S.progSel) delete S.progSel[c.id];
         return after ? after() : render();
       }
     });
