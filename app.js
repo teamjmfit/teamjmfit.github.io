@@ -2396,7 +2396,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   function eventForm(c, { date, ev = null, routines = [], weeks = [], fixedCount = 0, after, planHas = null }) {
     const pubW = new Map(weeks.map(w => [w.id, w]));
     // solo rutinas que el cliente puede abrir: fijas o de la semana publicada de ese día (o la última publicada)
-    const pub = weeks.filter(w => w.published).sort((a, b) => a.week_no - b.week_no);
+    const pub = weeks.filter(w => w.published).sort((a, b) => a.start_date.localeCompare(b.start_date) || a.week_no - b.week_no);
     const d1 = ev ? ev.date : date, wk = pub.find(w => w.start_date <= d1 && d1 <= addDays(w.start_date, 6)) || pub[pub.length - 1];
     const opts = routines.filter(r => !r.program_week_id || (wk && r.program_week_id === wk.id) || (ev && r.id === ev.routine_id && pubW.has(r.program_week_id)))
       .map(r => { const w = pubW.get(r.program_week_id); return `<option value="${r.id}" ${ev && ev.routine_id === r.id ? 'selected' : ''}>${esc(r.name)}${w ? ' · ' + esc(weekLabel(w)) : ' · fija'}</option>`; }).join('');
@@ -2491,9 +2491,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     programs.forEach(p => { const l = weeks.filter(w => w.program_id === p.id).sort((a, b) => b.week_no - a.week_no)[0]; if (l) wIn.add(l.id); });   // la última semana se repite sola
     const calIds = routines.filter(r => !r.program_week_id || wIn.has(r.program_week_id)).map(r => r.id);
     const items = calIds.length ? await DB.list('routine_items', { in: { routine_id: calIds }, order: ['position', 'asc'] }) : [];
-    const prog = programs.filter(p => p.status === 'active').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
-    const pweeks = prog ? weeks.filter(w => w.program_id === prog.id).sort((a, b) => a.week_no - b.week_no) : [];
-    const lastW = pweeks[pweeks.length - 1];
+    // Todos los mesociclos activos: cada fecha toma la semana que le toca (el anterior sigue hasta que empiece el nuevo)
+    const actP = programs.filter(p => p.status === 'active').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const pRank = Object.fromEntries(actP.map((p, i) => [p.id, i])), progOf = w => (w ? actP.find(p => p.id === w.program_id) || null : null);
+    const pweeks = weeks.filter(w => w.program_id in pRank).sort((a, b) => a.start_date.localeCompare(b.start_date) || pRank[b.program_id] - pRank[a.program_id] || a.week_no - b.week_no);
+    const lastW = pweeks[pweeks.length - 1], prog = progOf(lastW) || actP[0] || null;
     const fixed = routines.filter(r => !r.program_week_id);
     const t = today(), inR = iso => iso >= from0 && iso <= to0;
     const start = new Date(from0 + 'T12:00:00'), end = new Date(to0 + 'T12:00:00');
@@ -2508,7 +2510,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const addOn = iso => events0 === null ? noTable() : eventForm(c, { date: iso, routines, weeks: pweeks, fixedCount: fixed.length, after: reload, planHas });
     const plan = iso => {
       const dow = ((new Date(iso + 'T12:00:00').getDay() + 6) % 7) + 1;
-      const w = pweeks.find(x => x.start_date <= iso && iso <= addDays(x.start_date, 6));
+      const w = pweeks.filter(x => x.start_date <= iso && iso <= addDays(x.start_date, 6)).sort((a, b) => pRank[a.program_id] - pRank[b.program_id])[0];
       if (w) return { week: w, kind: w.published ? 'pub' : 'draft', rs: routines.filter(r => r.program_week_id === w.id && r.day === dow) };
       if (lastW && iso > addDays(lastW.start_date, 6)) {
         if (prog.auto_repeat !== false && lastW.published) return { week: lastW, kind: 'auto', rs: routines.filter(r => r.program_week_id === lastW.id && r.day === dow) };
@@ -2554,8 +2556,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       const kindTxt = k => (k === 'deload' ? 'Descarga' : !k || k === 'normal' ? 'Carga' : (KINDS[k] || [k])[0]);
       const kindIc = k => (k === 'deload' ? '↓' : !k || k === 'normal' ? '↑' : (KINDS[k] || ['', ''])[1] || '•');
       if (w) {
-        const kk = w.kind || 'normal', tot = prog && prog.meso_weeks ? Math.max(prog.meso_weeks, w.week_no) : null;
-        bar = `<span class="pb-kind">${kindIc(kk)} ${kindTxt(kk)}</span><span class="pb-w">Semana ${w.week_no}${tot ? ' de ' + tot : ''}</span><span class="pb-p">${esc(prog.name)}${p0.kind === 'auto' ? ' · se repite sola' : w.published ? '' : ' · borrador'}</span>`;
+        const wp = progOf(w) || prog || {}, kk = w.kind || 'normal', tot = wp.meso_weeks ? Math.max(wp.meso_weeks, pweeks.filter(x => x.program_id === w.program_id).length, w.week_no) : null;
+        bar = `<span class="pb-kind">${kindIc(kk)} ${kindTxt(kk)}</span><span class="pb-w">Semana ${w.week_no}${tot ? ' de ' + tot : ''}</span><span class="pb-p">${esc(wp.name || '')}${p0.kind === 'auto' ? ' · se repite sola' : w.published ? '' : ' · borrador'}</span>`;
         bcls = p0.kind === 'auto' ? 'pb-auto' : kk === 'deload' ? 'pb-dl' : !w.published ? 'pb-draft' : kk === 'normal' ? 'pb-pub' : 'pb-k-' + kk;
         wk = kk === 'deload' ? 'wk-dl' : 'wk-load';
       }
