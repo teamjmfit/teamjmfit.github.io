@@ -567,8 +567,8 @@
     return c.consent_version ? '' : '<span class="pill amber">sin aceptar privacidad</span>';
   }
   // ---------- Bajas: perfil desactivado y borrado automático si no se reactiva (ui_prefs.off_since / del_days / del_on)
-  const DEL_AFTER = [['', 'No borrarlo nunca'], [30, 'A 1 mes'], [60, 'A 2 meses'], [90, 'A 3 meses'], [180, 'A 6 meses']];
-  const delDays = c => { const u = (c && c.ui_prefs) || {}; return c && c.active === false ? (u.off_since ? u.del_days || '' : '') : 60; };   // ya inactivos de antes: sin borrado salvo que lo elijas
+  const DEL_AFTER = [[180, 'A los 6 meses'], ['', 'No borrarlo nunca']];
+  const delDays = c => { const u = (c && c.ui_prefs) || {}; return c && c.active === false ? (u.off_since ? u.del_days || '' : '') : 180; };   // ya inactivos de antes: sin borrado salvo que lo elijas
   const offInfo = c => { const u = (c && c.ui_prefs) || {}; if (!c || c.active !== false || !u.off_since) return '';
     return `Inactivo desde el ${fmtDate(u.off_since, { day: 'numeric', month: 'short' })}${u.del_on ? ` · su perfil se borra el ${fmtDate(u.del_on, { day: 'numeric', month: 'short', year: 'numeric' })}` : ' · se conserva'}`; };
   async function inactiveCard(stack) {
