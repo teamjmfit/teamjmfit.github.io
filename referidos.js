@@ -75,7 +75,8 @@
           <select data-st aria-label="Estado">${STATES.map(([k, l]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
           ${/^\+?[\d\s]{9,}$/.test(r.contact) ? `<a class="icon-btn sm" target="_blank" rel="noopener" href="${esc(wa(r))}" title="WhatsApp">${ic('wa')}</a>` : ''}
           ${r.converted_client_id ? '' : `<button class="btn small" data-alta title="Crear su ficha de cliente en la app">${ic('plus')} Dar de alta</button>`}
-          <button class="icon-btn sm" data-note title="Editar: de parte de quién y nota">${ic('edit')}</button></li>`).join('')}</ul>` : '<p class="empty">Aún no ha llegado ningún contacto.</p>'}</section>
+          <button class="icon-btn sm" data-note title="Editar: de parte de quién y nota">${ic('edit')}</button>
+          <button class="icon-btn sm danger" data-delref title="Eliminar este contacto (pruebas o gente que no sigue)" aria-label="Eliminar">${ic('trash')}</button></li>`).join('')}</ul>` : '<p class="empty">Aún no ha llegado ningún contacto.</p>'}</section>
       ${rank.length ? `<section class="card"><h3>Quién más recomienda</h3><ol class="ref-rank">${rank.map(([id, o]) => `<li>${esc(name(id))} <small>${o.n} invitado${o.n === 1 ? '' : 's'} · ${o.ok} cliente${o.ok === 1 ? '' : 's'}</small></li>`).join('')}</ol></section>` : ''}
       <section class="card"><h3>Premios</h3><form class="stack" data-rw>
         <label>Qué gana quien recomienda<input name="me" maxlength="160" value="${esc(t.me)}"></label>
@@ -90,6 +91,10 @@
       const id = li.dataset.r, r = refs.find(x => x.id === id);
       li.querySelector('[data-st]').onchange = async e => { await safe(() => DB.update('referrals', id, { status: e.target.value }), 'Estado guardado'); reload(); };
       li.querySelector('[data-note]').onclick = () => U().modal('Editar contacto', `${refSel(r.referrer_client_id)}<label>Nota sobre ${esc(r.name)}<textarea name="n" rows="3">${esc(r.notes || '')}</textarea></label>`, { onSubmit: async (f, fd) => { await safe(() => DB.update('referrals', id, { notes: String(fd.get('n') || '').trim() || null, referrer_client_id: fd.get('ref') || null }), 'Contacto guardado'); reload(); } });
+      li.querySelector('[data-delref]').onclick = async () => {
+        if (!(await U().confirmBox(`Se borrará el contacto de ${r.name}${r.converted_client_id ? '. Su ficha de cliente en la app no se toca' : ''}. No se puede deshacer.`, 'Eliminar'))) return;
+        await safe(() => DB.remove('referrals', id), 'Contacto eliminado'); reload();
+      };
       const al = li.querySelector('[data-alta]'); if (al) al.onclick = () => {
         if (!window.JMClientForm) return;
         const ct = String(r.contact || '').trim(), mail = /@/.test(ct) ? ct.toLowerCase() : '', ph = mail ? '' : ct;
