@@ -788,7 +788,7 @@
   // Desplegable «Ver ejercicios» de una rutina (sin tener que entrenar)
   const exList = its => its && its.length ? `<details class="rl-ex"><summary>Ver ejercicios (${its.length})</summary><ol>${its.map(i => `<li class="${i.superset ? 'ss ss-' + esc(i.superset) : ''}"><span>${i.superset ? `<small class="ss-mini">${esc(i.superset)}</small> ` : ''}${esc(i.exercise_name)}</span><em>${i.sets}×${esc(i.reps)}</em></li>`).join('')}</ol></details>` : '';
   const isSimple = c => !!(c && c.simple_mode);   // migración 048: «Modo simple» (personas mayores)
-  const clientNav = () => isSimple(S.client) ? CLIENT_NAV.filter(n => n.key === 'inicio' || n.key === 'perfil') : CLIENT_NAV.filter(n => n.key !== 'nutricion' || canSee(S.client, 'nutricion'));
+  const clientNav = () => isSimple(S.client) ? CLIENT_NAV.filter(n => n.key === 'inicio' || n.key === 'perfil' || (n.key === 'nutricion' && canSee(S.client, 'nutricion'))).map(n => (n.key === 'nutricion' ? Object.assign({}, n, { label: 'Nutrición' }) : n)) : CLIENT_NAV.filter(n => n.key !== 'nutricion' || canSee(S.client, 'nutricion'));
 
   // ---------- Ajustes para todos los clientes a la vez (qué ven en su app y su check-in)
   async function allClientsSettings() {
@@ -5908,6 +5908,14 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       return `<div class="kcal"><b>${t.kcal}</b><small>kcal ${groups.length > 1 && g && g.name ? '· ' + esc(g.name) : 'al día'}</small>${p.water ? `<span class="mx-w">💧 ${esc(p.water)}</span>` : ''}</div>
         <div class="mx">${mx.map(([k, l, gr, f]) => `<div class="mx-r ${k}"><span>${l}</span><b>${gr ?? '–'} g</b><i><em style="width:${tt ? Math.round(pc((gr || 0) * f) / top * 100) : 0}%"></em></i><small>${tt ? pc((gr || 0) * f) + ' %' : ''}</small></div>`).join('')}</div>`;
     };
+    const simple = isSimple(S.client);
+    if (simple) {   // modo simple: solo las comidas en grande (sin macros, lista de la compra ni gráficas)
+      box.innerHTML = `${hasBlocks ? `<div class="sn">${window.JMNutri.clientView(Object.assign({}, d, { show_macros: false }))}</div>` : ''}
+        ${p.meals && !hasBlocks ? `<section class="card sn"><h3>Mis comidas</h3><div class="meals">${esc(p.meals).split('\n').filter(Boolean).map(l => { const m = l.match(/^([^:]{1,30}):(.*)$/); return m ? `<div class="meal"><b>${m[1]}</b><p>${m[2]}</p></div>` : `<p>${l}</p>`; }).join('')}</div></section>` : ''}
+        ${p.notes ? `<section class="card sn"><h3>💡 Consejos</h3><p>${nl2br(p.notes)}</p></section>` : ''}`;
+      if (hasBlocks) window.JMNutri.wireClient(box, d, S.client && S.client.id, () => {});
+      return;
+    }
     const mc0 = macroCard(0);
     box.innerHTML = `
       <section class="card macros2" data-mcard data-po="macros" ${mc0 ? '' : 'hidden'}>${mc0}</section>
@@ -6137,10 +6145,13 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         if (!ls.length) ls = prevLogs.filter(l => l.exercise_name === i.exercise_name);
         if (ls.length) { const key = l => l.session_id || l.started_at; const k = key(ls[0]); prev[i.id] = ls.filter(l => key(l) === k).sort((a, b) => a.set_no - b.set_no); prev[i.id].at = when(ls[0]); }
       });
+      // vídeo: el de la rutina o, si no tiene, el del ejercicio en el catálogo
+      const noVid = [...new Set(items.filter(i => !i.media_url && i.exercise_id).map(i => i.exercise_id))];
+      const exVid = noVid.length ? Object.fromEntries((await DB.list('exercises', { in: { id: noVid } }).catch(() => [])).filter(x => x.media_url).map(x => [x.id, x.media_url])) : {};
       w = {
         routine_id: r.id, routine_name: r.name, notes: r.notes, started_at: new Date().toISOString(),
         ex: items.map(i => ({
-          id: i.id, lin: i.lineage_id || null, name: i.exercise_name, media: i.media_url, reps: i.reps, load: loadLabel(i), rest: i.rest_sec, notes: i.notes,
+          id: i.id, lin: i.lineage_id || null, name: i.exercise_name, media: i.media_url || exVid[i.exercise_id] || null, reps: i.reps, load: loadLabel(i), rest: i.rest_sec, notes: i.notes,
           it: i.target_rir != null ? 'rir' : i.target_rpe != null ? 'rpe' : null, target: i.target_rir != null ? i.target_rir : i.target_rpe, tFail: isFailT(i),
           prev: (prev[i.id] || []).map(l => ({ w: l.weight, r: l.reps, x: l.failure ? 'F' : l.rir != null ? l.rir : l.rpe })), prevAt: prev[i.id] ? prev[i.id].at : null,
           scheme: schemeLabel(i.progression), sets: schemeSets(i.sets, i.progression), ss: i.superset || null

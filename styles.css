@@ -2340,7 +2340,7 @@ body.simple { font-size: 18px; }
 .sm-link small { display: block; font-size: 15px; font-weight: 500; color: var(--muted); }
 body.simple nav.bottom a, body.simple .tabbar a { font-size: 14px; }
 /* entreno simple */
-.sw { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: 14px 18px 22px; gap: 14px; }
+.sw { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); gap: 14px; }
 .sw-top { display: flex; align-items: center; gap: 10px; }
 .sw-top .grow { font-size: 16px; font-weight: 700; }
 .sw-bar { display: flex; gap: 4px; } .sw-bar i { flex: 1; height: 8px; border-radius: 4px; background: var(--line); } .sw-bar i.on { background: var(--accent); } .sw-bar i.ok { background: var(--text); }
@@ -2492,3 +2492,13 @@ details.nf-fold[open] > summary { margin-bottom: 10px; }
 .np-bh { flex-wrap: wrap; }
 .np-bh .np-bname { flex: 1 1 120px; min-width: 110px; }
 .np-bh .np-time { flex: 0 1 100px; min-width: 80px; }
+/* Modo simple: nutrición en grande */
+body.simple .sn [data-compra], body.simple .sn .np-ctot, body.simple .sn .np-cm, body.simple .sn .np-client > p.muted { display: none; }
+body.simple .sn h3 { font-size: 26px; }
+body.simple .sn .np-cb { padding: 14px 0; border-bottom: 1px solid var(--line); }
+body.simple .sn .np-cb .row b { font-size: 24px; }
+body.simple .sn .np-items li { font-size: 20px; line-height: 1.45; padding: 4px 0; }
+body.simple .sn .np-items .q { font-weight: 800; }
+body.simple .sn .chip { font-size: 18px; padding: 10px 16px; }
+body.simple .sn p, body.simple .sn .meal p { font-size: 19px; line-height: 1.5; }
+body.simple .sn .meal b { font-size: 22px; }
