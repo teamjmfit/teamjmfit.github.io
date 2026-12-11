@@ -589,7 +589,7 @@
       <p class="muted small">Están desactivados y no los has reactivado. «Conservar» quita el borrado automático.</p>`;
     stack.prepend(sec);
     const upd = async (id, patch, msg) => { const c = soon.find(x => x.id === id), up = Object.assign({}, c.ui_prefs);
-      if (patch.active) { delete up.off_since; delete up.del_days; delete up.del_on; } else { up.del_days = 0; up.del_on = null; }
+      if (patch.active) { delete up.off_since; delete up.del_days; delete up.del_on; if ('access_blocked' in c) patch.access_blocked = false; } else { up.del_days = 0; up.del_on = null; }
       await safe(() => DB.update('clients', id, Object.assign({ ui_prefs: up }, patch)), msg); S.clients = null; await loadClients(); inactiveCard(stack); };
     sec.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => upd(b.dataset.keep, {}, 'Se conserva su perfil'));
     sec.querySelectorAll('[data-react]').forEach(b => b.onclick = () => upd(b.dataset.react, { active: true }, 'Cliente reactivado'));
@@ -1194,7 +1194,7 @@
         ${shSet}
         <label class="full">Objetivo<input name="goal" value="${esc(c.goal)}" placeholder="Ej: ganar masa muscular, preparar competición…"></label>
         <label class="full">Notas privadas (lesiones, preferencias…)<textarea name="notes" rows="3">${esc(c.notes)}</textarea></label>
-        <label class="check full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> <span><b>Cliente activo</b><small class="muted"> · desmárcalo para darle de baja sin borrarlo: pasa a Inactivos y deja de salir en el Inicio</small></span></label>
+        <label class="check full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> <span><b>Cliente activo</b><small class="muted"> · desmárcalo para darle de baja sin borrarlo: pasa a Inactivos, deja de salir en el Inicio y pierde el acceso a la app hasta que lo reactives</small></span></label>
         ${!isNew && 'ui_prefs' in c ? `<label class="full" data-delafter ${c.active ? 'hidden' : ''}>Si no lo reactivas, borrar su perfil<select name="del_after">${DEL_AFTER.map(([v, l]) => `<option value="${v}" ${String(delDays(c)) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <small class="muted">${offInfo(c) || 'Cuenta desde el día que lo desactivas. Antes de borrarlo te avisa una semana en el Inicio. Sus pagos en Cobros se conservan.'}</small></label>` : ''}
         ${!isNew && ckOn(c) && window.JMCk ? `<fieldset class="full rem-set ck-set"><legend>Check-in</legend>
@@ -1244,6 +1244,8 @@
           d.ui_prefs = up;
         }
         if (!isNew && 'grace_days' in c) { d.billing_off = !!fd.get('billing_off'); if ('access_blocked' in c) d.access_blocked = !!fd.get('access_blocked'); }
+        // dar de baja le quita el acceso a la app; reactivarlo se lo devuelve
+        if (!isNew && 'access_blocked' in c && c.active !== d.active) d.access_blocked = !d.active;
         if (!d.name.trim() || !d.email) { toast('Nombre y correo son obligatorios', 'err'); return false; }
         if (isNew) { const r = await safe(() => DB.insert('clients', d), 'Cliente creado'); await toSheet(r[0]); if (pre && pre.onCreated) await pre.onCreated(r[0]); invite(r[0]); return false; }
         await safe(() => DB.update('clients', c.id, d), 'Guardado'); await toSheet(Object.assign({}, c, d)); render();
