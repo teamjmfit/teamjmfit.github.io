@@ -2492,3 +2492,13 @@ details.nf-fold[open] > summary { margin-bottom: 10px; }
 .np-bh { flex-wrap: wrap; }
 .np-bh .np-bname { flex: 1 1 120px; min-width: 110px; }
 .np-bh .np-time { flex: 0 1 100px; min-width: 80px; }
+/* Modo simple: nutrición en grande */
+body.simple .sn [data-compra], body.simple .sn .np-ctot, body.simple .sn .np-cm, body.simple .sn .np-client > p.muted { display: none; }
+body.simple .sn h3 { font-size: 26px; }
+body.simple .sn .np-cb { padding: 14px 0; border-bottom: 1px solid var(--line); }
+body.simple .sn .np-cb .row b { font-size: 24px; }
+body.simple .sn .np-items li { font-size: 20px; line-height: 1.45; padding: 4px 0; }
+body.simple .sn .np-items .q { font-weight: 800; }
+body.simple .sn .chip { font-size: 18px; padding: 10px 16px; }
+body.simple .sn p, body.simple .sn .meal p { font-size: 19px; line-height: 1.5; }
+body.simple .sn .meal b { font-size: 22px; }
