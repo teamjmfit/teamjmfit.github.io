@@ -566,6 +566,35 @@
     if (c.data_request === 'withdraw') return '<span class="pill red">retiró el permiso</span>';
     return c.consent_version ? '' : '<span class="pill amber">sin aceptar privacidad</span>';
   }
+  // ---------- Bajas: perfil desactivado y borrado automático si no se reactiva (ui_prefs.off_since / del_days / del_on)
+  const DEL_AFTER = [['', 'No borrarlo nunca'], [30, 'A 1 mes'], [60, 'A 2 meses'], [90, 'A 3 meses'], [180, 'A 6 meses']];
+  const delDays = c => { const u = (c && c.ui_prefs) || {}; return c && c.active === false ? (u.off_since ? u.del_days || '' : '') : 60; };   // ya inactivos de antes: sin borrado salvo que lo elijas
+  const offInfo = c => { const u = (c && c.ui_prefs) || {}; if (!c || c.active !== false || !u.off_since) return '';
+    return `Inactivo desde el ${fmtDate(u.off_since, { day: 'numeric', month: 'short' })}${u.del_on ? ` · su perfil se borra el ${fmtDate(u.del_on, { day: 'numeric', month: 'short', year: 'numeric' })}` : ' · se conserva'}`; };
+  async function inactiveCard(stack) {
+    const t = today(), offs = (S.clients || []).filter(c => !c.is_template && c.active === false && c.ui_prefs && c.ui_prefs.del_on);
+    const due = offs.filter(c => c.ui_prefs.del_on <= t), soon = offs.filter(c => c.ui_prefs.del_on > t && c.ui_prefs.del_on <= addDays(t, 7));
+    if (due.length && !S.purging) {   // ha pasado el plazo sin reactivarlo: se borra su perfil (como «Eliminar» en su ficha)
+      S.purging = true; let n = 0;
+      for (const c of due) { try { await DB.remove('clients', c.id); n++; } catch (e) { console.warn('baja', e); } }
+      S.purging = false;
+      if (n) { toast(`${n === 1 ? 'Perfil eliminado' : n + ' perfiles eliminados'}: ${due.map(c => c.name).join(', ')} (inactivo${n === 1 ? '' : 's'} sin reactivar)`, 'ok'); S.clients = null; await loadClients(); }
+    }
+    const old = stack.querySelector('[data-delsoon]'); if (old) old.remove();
+    if (!soon.length || !document.body.contains(stack)) return;
+    const sec = document.createElement('section'); sec.className = 'card stor-card'; sec.setAttribute('data-delsoon', '');
+    sec.innerHTML = `<h3>🗑️ Perfiles que se borrarán pronto</h3><ul class="list">${soon.map(c => `<li class="va-row"><div class="va-top"><a class="va-name" href="#/cliente/${c.id}/ficha">${esc(c.name)}</a>
+        <span class="va-info">se borra el ${fmtDate(c.ui_prefs.del_on, { weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
+        <div class="va-acts"><button class="btn small" data-keep="${c.id}">Conservar</button><button class="btn small ghost" data-react="${c.id}">Reactivar</button></div></li>`).join('')}</ul>
+      <p class="muted small">Están desactivados y no los has reactivado. «Conservar» quita el borrado automático.</p>`;
+    stack.prepend(sec);
+    const upd = async (id, patch, msg) => { const c = soon.find(x => x.id === id), up = Object.assign({}, c.ui_prefs);
+      if (patch.active) { delete up.off_since; delete up.del_days; delete up.del_on; } else { up.del_days = 0; up.del_on = null; }
+      await safe(() => DB.update('clients', id, Object.assign({ ui_prefs: up }, patch)), msg); S.clients = null; await loadClients(); inactiveCard(stack); };
+    sec.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => upd(b.dataset.keep, {}, 'Se conserva su perfil'));
+    sec.querySelectorAll('[data-react]').forEach(b => b.onclick = () => upd(b.dataset.react, { active: true }, 'Cliente reactivado'));
+  }
+
   function privacyAlerts(stack) {
     const list = (S.clients || []).filter(c => c.data_request);
     if (!list.length || stack.querySelector('[data-privalert]')) return;
@@ -916,7 +945,7 @@
     drawActivity($app.querySelector('[data-act]'), feed);
     {
       const stack = $app.querySelector('.content .stack');
-      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); mesoEndCard(stack, clients).catch(e => console.warn('meso', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
+      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); inactiveCard(stack).catch(e => console.warn('bajas', e)); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); mesoEndCard(stack, clients).catch(e => console.warn('meso', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
       if (window.JMForms) extras(); else window.addEventListener('load', extras, { once: true });   // scripts aún cargando
     }
     // cobros (no bloquea)
@@ -1007,7 +1036,7 @@
     const mend = await mesoEndMap(clients).catch(() => ({}));
     const tv = c => (tri && tri[c.id]) || null;
     const row = (c, why) => { const t = tv(c), off = !!(c.ui_prefs && c.ui_prefs.tri_off); return `<li data-tri="${t ? t.lv : ''}" class="${off ? 'tri-offrow' : ''}">${why && c.user_id ? `<button type="button" class="tri-tg ${off ? '' : 'on'}" data-trioff="${c.id}" title="${off ? 'No cuenta en el semáforo: tócalo para que vuelva a contar' : 'Cuenta en el semáforo: tócalo para quitarlo'}" aria-pressed="${!off}">🚦<small>${off ? 'No cuenta' : 'Cuenta'}</small></button>` : ''}<a href="#/cliente/${c.id}"><span class="av ${t && c.active ? 'tri-' + t.lv : ''}" data-cava="${c.id}">${initials(c.name)}</span>
-        <span class="grow"><b>${esc(c.name)}</b><small>${esc(c.service || 'Sin servicio')}${c.goal ? ' · ' + esc(c.goal) : ''}</small>${why && t && t.why.length ? `<span class="tri-why">${t.why.map(w => `<i class="tri-${w[0]}">${esc(w[1])}</i>`).join('')}</span>` : ''}</span>
+        <span class="grow"><b>${esc(c.name)}</b><small>${esc(c.service || 'Sin servicio')}${c.goal ? ' · ' + esc(c.goal) : ''}</small>${offInfo(c) ? `<small class="muted">${offInfo(c)}</small>` : ''}${why && t && t.why.length ? `<span class="tri-why">${t.why.map(w => `<i class="tri-${w[0]}">${esc(w[1])}</i>`).join('')}</span>` : ''}</span>
         <span class="right"><small>${last[c.id] ? 'Entrenó ' + ago(last[c.id]) : nutriOnly(c) ? 'Solo nutrición' : 'Sin entrenos recientes'}</small>${c.user_id ? '' : '<span class="pill amber">invitación pendiente</span>'}${late[c.id] ? '<span class="pill amber">check-in atrasado</span>' : ''}${mend[c.id] ? `<span class="pill ${MESO_PILL[mend[c.id].k]}" title="${esc(mend[c.id].t)}">${mend[c.id].k === 'next' ? 'fin de meso: próxima semana' : mend[c.id].k === 'now' ? 'fin de meso: esta semana' : 'meso terminado'}</span>` : ''}${privPill(c)}</span></a></li>`; };
     const list = (cs, why) => `<section class="card flush"><ul class="list big" data-list>${cs.map(c => row(c, why)).join('')}</ul></section>`;
     const inApp = act.filter(c => c.user_id), pend = act.filter(c => !c.user_id);
@@ -1021,7 +1050,7 @@
       if (tab === 'activos') return `<p class="muted small cli-sub">${inApp.length} con la app${pend.length ? ` · ${pend.length} con la invitación pendiente` : ''}. El punto de color es su semáforo.</p>
         ${inApp.length ? list(inApp, false) : '<p class="empty">Ningún cliente activo ha entrado todavía en la app.</p>'}
         ${pend.length ? `<h3 class="sub">Invitación pendiente <small class="muted">· aún no han creado su cuenta</small></h3>${list(pend, false)}` : ''}`;
-      if (tab === 'inactivos') return off.length ? `<p class="muted small cli-sub">Clientes en pausa o de baja. Para reactivar uno: entra en su ficha → Editar cliente → Activo.</p>${list(off, false)}` : '<p class="empty">No tienes clientes inactivos.</p>';
+      if (tab === 'inactivos') return off.length ? `<p class="muted small cli-sub">Clientes en pausa o de baja. Para reactivar uno, o cambiar cuándo se borra: su ficha → Editar cliente → Activo.</p>${list(off, false)}` : '<p class="empty">No tienes clientes inactivos.</p>';
       if (!tri) return '<p class="empty">No se pudo calcular el semáforo ahora mismo.</p>';
       const n = inApp.length || 1, cats = CAT.map(([re, l]) => [l, inApp.filter(c => (tv(c) || { why: [] }).why.some(w => w[0] !== 'green' && w[0] !== 'off' && re.test(w[1]))).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...cats.map(x => x[1]));
       return `<section class="card tri-chart"><h3>Semáforo de ${inApp.length} cliente${inApp.length === 1 ? '' : 's'} con la app</h3>
@@ -1165,7 +1194,9 @@
         ${shSet}
         <label class="full">Objetivo<input name="goal" value="${esc(c.goal)}" placeholder="Ej: ganar masa muscular, preparar competición…"></label>
         <label class="full">Notas privadas (lesiones, preferencias…)<textarea name="notes" rows="3">${esc(c.notes)}</textarea></label>
-        <label class="check full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Cliente activo</label>
+        <label class="check full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> <span><b>Cliente activo</b><small class="muted"> · desmárcalo para darle de baja sin borrarlo: pasa a Inactivos y deja de salir en el Inicio</small></span></label>
+        ${!isNew && 'ui_prefs' in c ? `<label class="full" data-delafter ${c.active ? 'hidden' : ''}>Si no lo reactivas, borrar su perfil<select name="del_after">${DEL_AFTER.map(([v, l]) => `<option value="${v}" ${String(delDays(c)) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <small class="muted">${offInfo(c) || 'Cuenta desde el día que lo desactivas. Antes de borrarlo te avisa una semana en el Inicio. Sus pagos en Cobros se conservan.'}</small></label>` : ''}
         ${!isNew && ckOn(c) && window.JMCk ? `<fieldset class="full rem-set ck-set"><legend>Check-in</legend>
           <label>Frecuencia<select name="ck_freq">${JMCk.FREQ.map(([v, l]) => `<option value="${v}" ${JMCk.freqOf(c) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label data-ckanchor ${JMCk.freqOf(c) === 'quincenal' ? '' : 'hidden'}>Empieza la semana del<input name="ck_anchor" type="date" value="${esc(JMCk.freqOf(c) === 'quincenal' && c.ck_anchor ? c.ck_anchor : JMCk.monday(today()))}"><small class="muted">Le tocará el viernes de la segunda semana, y así cada 15 días.</small></label>
@@ -1205,12 +1236,20 @@
           else if (fq === 'quincenal' && anc) d.ck_anchor = anc; else delete d.ck_anchor;
           S.ckLate = null;
         } else { delete d.ck_freq; delete d.ck_anchor; }
+        delete d.del_after;
+        if (!isNew && 'ui_prefs' in c) {   // baja: fecha de desactivación y, si lo eliges, fecha de borrado automático (en ui_prefs, sin migración)
+          const up = d.ui_prefs || Object.assign({}, c.ui_prefs || {});
+          if (!d.active) { if (!(c.active === false && up.off_since)) up.off_since = today(); const n = Number(fd.get('del_after')) || 0; up.del_days = n; up.del_on = n ? addDays(up.off_since, n) : null; }
+          else { delete up.off_since; delete up.del_days; delete up.del_on; }
+          d.ui_prefs = up;
+        }
         if (!isNew && 'grace_days' in c) { d.billing_off = !!fd.get('billing_off'); if ('access_blocked' in c) d.access_blocked = !!fd.get('access_blocked'); }
         if (!d.name.trim() || !d.email) { toast('Nombre y correo son obligatorios', 'err'); return false; }
         if (isNew) { const r = await safe(() => DB.insert('clients', d), 'Cliente creado'); await toSheet(r[0]); if (pre && pre.onCreated) await pre.onCreated(r[0]); invite(r[0]); return false; }
         await safe(() => DB.update('clients', c.id, d), 'Guardado'); await toSheet(Object.assign({}, c, d)); render();
       }
     });
+    { const ac = mf && mf.querySelector('[name=active]'), da = mf && mf.querySelector('[data-delafter]'); if (ac && da) ac.onchange = () => { da.hidden = ac.checked; }; }
     const sha = mf && mf.querySelector('[name=sh_add]'), shn = mf && mf.querySelector('[name=sheet_name]'), nm = mf && mf.querySelector('[name=name]');
     if (sha) sha.onchange = () => { mf.querySelector('[data-shf]').hidden = !sha.checked; };
     if (shn && sh) { const hint = () => { mf.querySelector('[data-shhint]').textContent = shn.value.trim() ? (inSheet(shn.value) ? '✓ Está en la hoja' : (sha && sha.checked ? 'Se creará en la hoja con este nombre' : 'No está en la hoja')) : ''; };
