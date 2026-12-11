@@ -5,7 +5,7 @@
   const DB = () => window.DB;
   const SHEET_KEY = 'foods_sheet';
   const MEALS = ['Desayuno', 'Media mañana', 'Comida', 'Merienda', 'Pre entreno', 'Post entreno', 'Cena', 'Recena', 'Extra'];
-  const N = { foods: null, sel: {}, lastSync: 0 };
+  const N = { foods: null, sel: {}, lastSync: 0, fold: new Set(), planOff: false };   // fold: comidas plegadas · planOff: plan entero plegado
   const r0 = x => Math.round(x), r1 = x => Math.round(x * 10) / 10;
   const f1 = x => String(r1(x)).replace('.', ',');
   const defSheet = () => (DB().mode === 'demo' ? '' : ((window.JMFIT_CONFIG || {}).FOODS_SHEET || ''));
@@ -150,8 +150,9 @@
       const os = optsOf(b.id), sel = selOf(b.id), F = foodMap();
       const items = sel ? itemsOf(sel.id) : [], t = sumMacros(items, F);
       const dev = devOf(b.id);
-      return `<div class="np-block" data-b="${b.id}">
+      return `<div class="np-block ${N.fold.has(b.id) ? 'folded' : ''}" data-b="${b.id}">
         <div class="np-bh">
+          <button type="button" class="icon-btn sm np-fold" data-fold aria-label="Plegar o desplegar" title="Plegar o desplegar">${ic('back')}</button>
           <input class="np-bname" value="${esc(b.name)}" list="np-meals" data-bname aria-label="Nombre de la comida">
           <input class="np-time" value="${esc(b.time_hint || '')}" placeholder="Hora (opcional)" data-btime aria-label="Hora">
           <span class="grow"></span>
@@ -224,9 +225,11 @@
     }
     function draw() {
       host.innerHTML = `<section class="card np">
-        <div class="row gap wrap np-head"><h3>Plan por comidas</h3><span class="grow"></span>
+        <div class="row gap wrap np-head"><button type="button" class="np-ttl ${N.planOff ? 'off' : ''}" data-planfold aria-expanded="${!N.planOff}"><span class="r-chev">${ic('back')}</span><h3>Plan por comidas</h3></button><span class="grow"></span>
+          ${blocksOf().length > 1 && !N.planOff ? `<button type="button" class="btn small ghost" data-foldall>${blocksOf().every(b => N.fold.has(b.id)) ? 'Desplegar comidas' : 'Plegar comidas'}</button>` : ''}
           <button type="button" class="btn small ghost" data-copyplan>${ic('copy')} Copiar de otro cliente</button>
           <button type="button" class="btn small ghost" data-foods>${ic('apple')} Base de alimentos</button></div>
+        <div class="np-body" ${N.planOff ? 'hidden' : ''}>
         <p class="muted small">Igual que en Harbiz: cada comida puede tener varias opciones; las cantidades se pueden cambiar cuando quieras y los macros se recalculan solos.</p>
         ${planBar()}
         <div class="np-sum" data-sum>${summary()}</div>
@@ -237,6 +240,7 @@
         <datalist id="np-meals">${MEALS.map(m => `<option value="${m}">`).join('')}</datalist>
         <div class="np-blocks">${blocksOf().map(blockHtml).join('') || '<p class="empty">Todavía no hay comidas. Empieza añadiendo el desayuno.</p>'}</div>
         <div class="row gap wrap"><button type="button" class="btn dashed" data-addblock>${ic('plus')} Añadir comida</button></div>
+        </div>
       </section>`;
       wire();
     }
@@ -312,10 +316,13 @@
           }, 'Plan borrado');
         };
       }
+      host.querySelector('[data-planfold]').onclick = () => { N.planOff = !N.planOff; draw(); };
+      { const fa = host.querySelector('[data-foldall]'); if (fa) fa.onclick = () => { const all = blocksOf(), allF = all.every(b => N.fold.has(b.id)); all.forEach(b => (allF ? N.fold.delete(b.id) : N.fold.add(b.id))); draw(); }; }
       host.querySelector('[data-foods]').onclick = () => foodsModal(() => draw());
       host.querySelector('[data-copyplan]').onclick = () => copyPlanModal(c, async () => { await load(); draw(); });
       host.querySelectorAll('[data-b]').forEach(el => {
         const bid = el.dataset.b, b = st.blocks.find(x => x.id === bid);
+        el.querySelector('[data-fold]').onclick = () => { if (N.fold.has(bid)) N.fold.delete(bid); else N.fold.add(bid); el.classList.toggle('folded', N.fold.has(bid)); };
         const save = patch => { Object.assign(b, patch); later('b' + bid + Object.keys(patch)[0], () => run(() => DB().update('meal_blocks', bid, patch))); };
         el.querySelector('[data-bname]').oninput = e => save({ name: e.target.value.trim() || 'Comida' });
         el.querySelector('[data-btime]').oninput = e => save({ time_hint: e.target.value.trim() || null });
