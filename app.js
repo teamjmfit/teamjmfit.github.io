@@ -1039,7 +1039,7 @@
         <span class="grow"><b>${esc(c.name)}</b><small>${esc(c.service || 'Sin servicio')}${c.goal ? ' · ' + esc(c.goal) : ''}</small>${offInfo(c) ? `<small class="muted">${offInfo(c)}</small>` : ''}${why && t && t.why.length ? `<span class="tri-why">${t.why.map(w => `<i class="tri-${w[0]}">${esc(w[1])}</i>`).join('')}</span>` : ''}</span>
         <span class="right"><small>${last[c.id] ? 'Entrenó ' + ago(last[c.id]) : nutriOnly(c) ? 'Solo nutrición' : 'Sin entrenos recientes'}</small>${c.user_id ? '' : '<span class="pill amber">invitación pendiente</span>'}${late[c.id] ? '<span class="pill amber">check-in atrasado</span>' : ''}${mend[c.id] ? `<span class="pill ${MESO_PILL[mend[c.id].k]}" title="${esc(mend[c.id].t)}">${mend[c.id].k === 'next' ? 'fin de meso: próxima semana' : mend[c.id].k === 'now' ? 'fin de meso: esta semana' : 'meso terminado'}</span>` : ''}${privPill(c)}</span></a></li>`; };
     const list = (cs, why) => `<section class="card flush"><ul class="list big" data-list>${cs.map(c => row(c, why)).join('')}</ul></section>`;
-    const inApp = act.filter(c => c.user_id), pend = act.filter(c => !c.user_id);
+    const inApp = act.filter(c => c.user_id && !canSee(c, 'libre')), pend = act.filter(c => !c.user_id && !canSee(c, 'libre'));   // los de modo libre van en su pestaña
     const LV = [['red', '🔴 Atender ya', 'Más de 3 días sin datos, molestias o caída de rendimiento'], ['amber', '🟡 Vigilar', 'Entreno fallado, peso raro o estancado'], ['green', '🟢 Bien', 'Cumpliendo y progresando']];
     const cnt = lv => inApp.filter(c => (tv(c) || {}).lv === lv).length;
     const libres = act.filter(c => canSee(c, 'libre')), simples = act.filter(c => c.simple_mode);
