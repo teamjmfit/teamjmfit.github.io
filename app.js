@@ -911,7 +911,7 @@
     $app.querySelector('[data-allset]').onclick = () => allClientsSettings();
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
     const d8 = new Date(Date.now() - 8 * 864e5), d8i = d8.toISOString();
-    const [clients, sessions, checkins, metrics, forms] = await Promise.all([
+    let [clients, sessions, checkins, metrics, forms] = await Promise.all([
       loadClients(),
       DB.list('sessions', { gte: { started_at: d8i }, order: ['started_at', 'desc'], limit: 400 }),
       DB.list('checkins', { order: ['created_at', 'desc'], limit: 60 }),
@@ -919,7 +919,10 @@
       DB.list('form_responses', { order: ['submitted_at', 'desc'], limit: 30 }).catch(() => [])
     ]);
     const name = id => (byId(clients, id) || {}).name || 'Cliente';
-    const active = clients.filter(c => c.active);
+    const active = clients.filter(c => c.active), actIds = new Set(active.map(c => c.id));
+    const onAct = xs => xs.filter(x => !x.client_id || actIds.has(x.client_id));   // en Inicio solo cuentan los clientes activos
+    [sessions, checkins, metrics, forms] = [sessions, checkins, metrics, forms].map(onAct);
+    const libres = active.filter(c => canSee(c, 'libre')), mainAct = active.length - libres.length;
     const week = sessions.filter(s => s.started_at >= weekAgo && s.finished_at);
     const unseenCk = checkins.filter(c => !c.coach_seen);
     const trainedIds = new Set(week.map(s => s.client_id));
@@ -928,7 +931,7 @@
     const feed = activityFeed({ clients, sessions, checkins, metrics, forms, since: d8i });
     const html = `<div data-pushcard></div>
       <div class="kpis">
-        <a class="kpi" href="#/clientes"><small>Clientes activos</small><b>${active.length}</b><span>${clients.length - active.length} en pausa</span></a>
+        <a class="kpi" href="#/clientes"><small>Clientes activos</small><b>${mainAct}</b><span>${[libres.length ? `+${libres.length} en modo libre` : '', `${clients.length - active.length} inactivos`].filter(Boolean).join(' · ')}</span></a>
         <div class="kpi"><small>Entrenos esta semana</small><b>${week.length}</b><span>${trainedIds.size} clientes han entrenado</span></div>
         <a class="kpi ${unseenCk.length ? 'warn' : ''}" href="#/revisiones"><small>Check-ins sin revisar</small><b>${unseenCk.length}</b><span>pendientes de respuesta</span></a>
         <button type="button" class="kpi ${idle.length ? 'warn' : ''}" data-idle><small>Sin entrenar en 7 días</small><b>${idle.length}</b><span>${idle.length ? 'toca para ver quiénes' : 'clientes activos'}</span></button>
@@ -945,14 +948,15 @@
     drawActivity($app.querySelector('[data-act]'), feed);
     {
       const stack = $app.querySelector('.content .stack');
-      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); inactiveCard(stack).catch(e => console.warn('bajas', e)); ckLateCard(stack, clients).catch(e => console.warn('check-ins', e)); mesoEndCard(stack, clients).catch(e => console.warn('meso', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
+      const extras = () => { if (!document.body.contains(stack)) return; if (window.JMForms) window.JMForms.homeCard(stack); storageCard(stack); privacyAlerts(stack); inactiveCard(stack).catch(e => console.warn('bajas', e)); ckLateCard(stack, active).catch(e => console.warn('check-ins', e)); mesoEndCard(stack, active).catch(e => console.warn('meso', e)); payAlerts(stack).catch(e => console.warn(e)); refAlerts(stack); trainAlerts(stack).catch(e => console.warn(e)); };
       if (window.JMForms) extras(); else window.addEventListener('load', extras, { once: true });   // scripts aún cargando
     }
     // cobros (no bloquea)
     const box = $app.querySelector('#venc');
     try {
       const data = await getSheet();
-      const rows = data.clientes.filter(c => c.vence && c.estado !== 'BAJA / PAUSA')
+      const offN = new Set(clients.filter(c => !c.active).map(c => String(c.sheet_name || c.name || '').trim().toLowerCase()));
+      const rows = data.clientes.filter(c => c.vence && c.estado !== 'BAJA / PAUSA' && !offN.has(String(c.nombre || '').trim().toLowerCase()))
         .map(c => Object.assign({}, c, { d: parseInt(c.dias, 10) })).filter(c => !isNaN(c.d) && c.d <= 30).sort((a, b) => a.d - b.d);
       box.innerHTML = `<h3>Próximos cobros <a class="link small" href="#/cobros">Ver todo</a></h3>` + (rows.length
         ? `<ul class="list">${rows.map(c => `<li><span class="pill ${c.d < 0 ? 'red' : c.d <= 7 ? 'amber' : 'green'}">${c.d < 0 ? `vencido ${-c.d} d` : c.d === 0 ? 'hoy' : `${c.d} d`}</span><span class="grow">${esc(c.nombre)}<small>${esc(c.plan)}</small></span><b>${eur(c.cuota)}</b></li>`).join('')}</ul>`
