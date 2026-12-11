@@ -110,6 +110,7 @@
     if (since >= 3) return { st: 'stall', since };
     return { st: 'ok', since };
   }
+  const ST_ORD = { up: 0, ok: 1, new: 2, stall: 3, down: 4 };
   const STALL_TXT = { up: ['green', 'Mejorando'], ok: ['', 'Normal'], stall: ['amber', 'Estancado'], down: ['red', 'Bajando'], new: ['', 'Pocos datos'] };
   // Repetición automática: crea (y publica) las semanas que falten hasta hoy. Una vez por programa y día.
   async function rollWeeks(programs) {
@@ -3295,7 +3296,9 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const dlSid = new Set(sessions.filter(x => isDl(x.started_at)).map(x => x.id));
     const H = exHistory(logs.filter(l => !dlSid.has(l.session_id)), sessions);
     const perf = Object.entries(H).filter(([k]) => !isWarm({ exercise_name: k })).map(([k, h]) => ({ name: (logs.find(l => String(l.exercise_name).trim().toLowerCase() === k) || {}).exercise_name || k, h, st: stallOf(h), lastDate: h[h.length - 1].date }))
-      .sort((a, b) => String(b.lastDate).localeCompare(String(a.lastDate))).slice(0, 14);
+      .sort((a, b) => String(b.lastDate).localeCompare(String(a.lastDate))).slice(0, 14)
+      // primero los que mejoran, luego normales (y con pocos datos), estancados y al final los que bajan
+      .sort((a, b) => (ST_ORD[a.st.st] ?? 2) - (ST_ORD[b.st.st] ?? 2) || String(b.lastDate).localeCompare(String(a.lastDate)));
     const chg4 = h => { const cut = Date.now() - 28 * 864e5; const old = h.filter(x => new Date(x.date) <= cut).pop() || h[0]; const lst = h[h.length - 1]; return old && lst !== old && old.e1 ? (lst.e1 - old.e1) / old.e1 * 100 : null; };
     const done = sessions.filter(s => s.finished_at);
     const best = {};
@@ -3362,7 +3365,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       </div>
       <div data-po="evolucion">${EX ? EX.html : ''}${asCoach ? perfHtml() : ''}</div>
       <div data-po="volumen">${volHtml}</div>
-      <div data-po="programa">${weeksHtml()}</div>
+      <div data-po="programa"></div>
       <div data-po="marcas">${prs.length && !asCoach && see('marcas') ? `<section class="card"><h3>Mejores marcas</h3><ul class="prs">${prs.map(([n, b]) => `<li><span>${esc(n)}</span><b>${fmtKg(b.w)} kg × ${b.r}</b><small>1RM est. ${Math.round(b.e1)} kg</small></li>`).join('')}</ul></section>` : ''}
       </div>
       <div data-po="entrenos">
@@ -3543,23 +3546,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         ${perf.map(p => { const l = p.h[p.h.length - 1], b = p.h.reduce((m, x) => (x.e1 > m.e1 ? x : m), p.h[0]), c4 = chg4(p.h), [cls, txt] = STALL_TXT[p.st.st];
           return `<tr><td>${esc(p.name)}</td><td><b>${fmtKg(l.w)}×${l.r}</b> <small class="muted">${fmtDate(l.date, { day: 'numeric', month: 'short' })}</small></td><td>${Math.round(b.e1)} kg</td><td class="${c4 == null ? '' : c4 > 0.5 ? 'dn' : c4 < -0.5 ? 'up' : ''}">${c4 == null ? '–' : (c4 > 0 ? '+' : '') + fmtKg(c4) + ' %'}</td><td><span class="pill ${cls}">${txt}${p.st.st === 'stall' || p.st.st === 'down' ? ' · ' + p.st.since + ' ses.' : ''}</span></td></tr>`; }).join('')}
         </tbody></table></div><p class="muted small pad">1RM estimado con la mejor serie de cada sesión. «Estancado»: 3 o más sesiones sin superar su mejor marca. Las semanas de descarga no cuentan.</p></section>`;
-    }
-    function weeksHtml() {
-      const prog = progs.filter(p => p.status !== 'archived').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-      if (!prog) return '';
-      const ws = pweeks.filter(w => w.program_id === prog.id && (asCoach || w.published)).sort((a, b) => a.week_no - b.week_no);
-      if (!ws.length) return '';
-      const t = today(), cur = ws.filter(w => w.start_date <= t).pop();
-      const cnt = k => ws.filter(w => (w.kind || 'normal') === k).length;
-      const past = ws.filter(w => w.start_date <= t), lastDl = past.filter(w => w.kind === 'deload').pop();
-      const sinceDl = lastDl ? past.filter(w => w.week_no > lastDl.week_no).length : past.length;
-      return `<section class="card"><h3>Semanas del programa <small class="muted">${esc(prog.name)}</small></h3>
-        <div class="wkline">${ws.map(w => `<span class="wkb k-${w.kind || 'normal'} ${cur && cur.id === w.id ? 'cur' : ''}" title="${esc(weekLabel(w))} · ${fmtDate(w.start_date)}">S${w.week_no}<small>${(KINDS[w.kind] || KINDS.normal)[0]}</small></span>`).join('')}</div>
-        <div class="kpis small">
-          <div class="kpi"><small>Normales</small><b>${cnt('normal')}</b></div><div class="kpi"><small>Mantenimiento</small><b>${cnt('maintenance')}</b></div>
-          <div class="kpi"><small>Intensidad</small><b>${cnt('intensity')}</b></div><div class="kpi"><small>Descargas</small><b>${cnt('deload')}</b><span>${lastDl ? 'última: S' + lastDl.week_no : ws.some(w => w.kind === 'deload' && w.start_date > t) ? 'próxima: S' + ws.find(w => w.kind === 'deload' && w.start_date > t).week_no : 'ninguna aún'}</span></div>
-        </div>
-        <p class="small ${sinceDl >= 6 ? '' : 'muted'}">${sinceDl >= 6 ? '⚠️ ' : ''}${sinceDl} semana${sinceDl === 1 ? '' : 's'} desde la última descarga${sinceDl >= 6 ? ': suele tocar descarga cada 4-8 semanas, mira la fatiga y si hay ejercicios estancados.' : '.'}</p></section>`;
     }
   }
 
@@ -4605,7 +4591,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   // ---------- Orden de los apartados del Progreso que ven los clientes (lo elige el entrenador; public_texts.prog_order)
   const PROG_PARTS = [['cks', 'Mis check-ins'], ['kpis', 'Resumen (peso medio, cambio semanal…)'], ['goals', 'Mis objetivos'], ['peso', 'Peso diario'],
     ['carga', 'Carga y estado'], ['bienestar', 'Fatiga, estrés y energía'], ['semanas', 'Semana a semana'], ['evolucion', 'Evolución por ejercicio'],
-    ['volumen', 'Series por músculo'], ['programa', 'Semanas del programa'], ['marcas', 'Mejores marcas'], ['entrenos', 'Entrenos']];
+    ['volumen', 'Series por músculo'], ['marcas', 'Mejores marcas'], ['entrenos', 'Entrenos']];
   const fullOrder = o => { const ks = PROG_PARTS.map(x => x[0]), a = (Array.isArray(o) ? o : []).filter(k => ks.includes(k)); return a.concat(ks.filter(k => !a.includes(k))); };
   async function progOrder() {
     if (S.progOrder && Date.now() - S.progOrder.t < 300e3) return S.progOrder.v;
