@@ -3480,7 +3480,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const sBox = box.querySelector('[data-ses]');
     let sShown = 8;
     const drawSes = () => {
-      sBox.innerHTML = `<ul class="sessions">${done.slice(0, sShown).map(s => `<li class="${asCoach && !s.coach_seen ? 'unseen' : ''}"><button type="button" class="srow" data-s="${s.id}"><b>${esc(s.routine_name || 'Entreno')}</b><small>${fmtDate(s.started_at, { weekday: 'short', day: 'numeric', month: 'short' })} · ${Math.max(1, Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 6e4))} min${s.volume ? ' · ' + Math.round(s.volume).toLocaleString('es-ES') + ' kg vol.' : ''}${s.rpe ? ' · RPE ' + s.rpe : ''}</small></button></li>`).join('')}</ul>`
+      sBox.innerHTML = `<ul class="sessions">${done.slice(0, sShown).map(s => `<li class="${asCoach && !s.coach_seen ? 'unseen' : ''}"><button type="button" class="srow" data-s="${s.id}"><b>${esc(s.routine_name || 'Entreno')}</b><small>${fmtDate(s.started_at, { weekday: 'short', day: 'numeric', month: 'short' })} · ${Math.max(1, Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 6e4))} min${s.volume ? ' · ' + Math.round(s.volume).toLocaleString('es-ES') + ' kg vol.' : ''}${s.rpe ? ' · RPE ' + s.rpe : ''}${s.notes ? ' · 💬' : ''}</small></button></li>`).join('')}</ul>`
         + (done.length > sShown ? `<button type="button" class="btn small ghost block" data-smore>Ver más (${done.length - sShown})</button>` : '');
       sBox.querySelectorAll('[data-s]').forEach(b => b.onclick = () => sessionModal(byId(done, b.dataset.s), b.closest('li')));
       const mb = sBox.querySelector('[data-smore]'); if (mb) mb.onclick = () => { sShown += 10; drawSes(); };
@@ -3490,6 +3490,9 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       const sets0 = logs.filter(l => l.session_id === s.id);
       const ord = await orderedSets([...sets0].reverse(), s.routine_id);   // logs viene del más nuevo al más viejo
       const sets = ord.flatMap(([, xs]) => xs), dl = dlSid.has(s.id);
+      const fbs = (await DB.list('workout_feedback', { eq: { session_id: s.id } }).catch(() => null)) || [];
+      const fbOf = n => fbs.filter(x => String(x.kind === 'swap' ? x.swap_to : x.exercise_name).trim().toLowerCase() === String(n).trim().toLowerCase());
+      const fbHtml = xs => xs.map(x => x.kind === 'swap' ? `<p class="note sx-fb">🔄 Cambió <b>${esc(x.exercise_name)}</b> por este${x.body ? ': «' + esc(x.body) + '»' : ''}</p>` : `<p class="note sx-fb">💬 ${nl2br(x.body)}</p>`).join('');
       const prevS = done.find(x => x.routine_name === s.routine_name && x.started_at < s.started_at && !dlSid.has(x.id));
       const prevSets = prevS ? logs.filter(l => l.session_id === prevS.id) : [];
       const top = ls => ls.reduce((m, l) => (e1rm(+l.weight, +l.reps) > e1rm(+m.weight, +m.reps) ? l : m), ls[0]);
@@ -3498,11 +3501,13 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         const d = tp ? e1rm(+t.weight, +t.reps) - e1rm(+tp.weight, +tp.reps) : null;
         const st = stallOf((H[String(n).trim().toLowerCase()] || []).filter(x => String(x.date) <= String(s.started_at)));
         return `<div class="sx2"><div class="row gap"><b class="grow">${esc(n)}</b>${dl ? '<span class="pill blue">Descarga</span>' : `<span class="pill ${STALL_TXT[st.st][0]}">${STALL_TXT[st.st][1]}</span>`}</div>
-          ${setsVsPlan(ls, plannedOf(ord.items, ls), dl)}
+          ${fbHtml(fbOf(n))}${setsVsPlan(ls, plannedOf(ord.items, ls), dl)}
           ${dl ? '<small class="muted">Semana de descarga: es normal mover menos carga, no cuenta como bajada de rendimiento.</small>' : tp ? `<small class="muted">La vez anterior (${fmtDate(prevS.started_at, { day: 'numeric', month: 'short' })}): ${fmtKg(tp.weight)} × ${tp.reps} → hoy ${fmtKg(t.weight)} × ${t.reps} <b class="${d > 0.5 ? 'dn' : d < -0.5 ? 'up' : ''}">${d > 0.5 ? '▲ mejor' : d < -0.5 ? '▼ peor' : '= igual'}</b></small>` : ''}</div>`;
       }).join('') || '<p class="empty">Sin series registradas</p>';
+      const shown = new Set(ord.map(([n]) => String(n).trim().toLowerCase())), lost = fbs.filter(x => !shown.has(String(x.kind === 'swap' ? x.swap_to : x.exercise_name).trim().toLowerCase()));
+      const head = (s.notes ? `<p class="note sx-gen">💬 <b>Comentario del entreno:</b> ${nl2br(s.notes)}</p>` : '') + (lost.length ? `<div class="sx-fbx">${lost.map(x => `<p class="note sx-fb"><b>${esc(x.kind === 'swap' ? x.swap_to : x.exercise_name)}:</b> ${x.kind === 'swap' ? '🔄 en lugar de ' + esc(x.exercise_name) + (x.body ? ' («' + esc(x.body) + '»)' : '') : '💬 ' + nl2br(x.body)}</p>`).join('')}</div>` : '');
       const m0 = modal(`${s.routine_name || 'Entreno'} · ${fmtDate(s.started_at, { weekday: 'long', day: 'numeric', month: 'long' })}`,
-        `<p class="muted small">${Math.max(1, Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 6e4))} min${s.volume ? ' · ' + Math.round(s.volume).toLocaleString('es-ES') + ' kg de volumen' : ''}${s.rpe ? ' · RPE de la sesión ' + s.rpe : ''}${s.feel ? ' · Sensaciones ' + s.feel + '/10' : ''}${s.motivation ? ' · Motivación ' + s.motivation + '/10' : ''}${dl ? ' · <span class="pill blue">Semana de descarga</span>' : ''}</p>${body}${sets.length ? SX_KEY : ''}${s.notes ? `<p class="note">${nl2br(s.notes)}</p>` : ''}
+        `<p class="muted small">${Math.max(1, Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 6e4))} min${s.volume ? ' · ' + Math.round(s.volume).toLocaleString('es-ES') + ' kg de volumen' : ''}${s.rpe ? ' · RPE de la sesión ' + s.rpe : ''}${s.feel ? ' · Sensaciones ' + s.feel + '/10' : ''}${s.motivation ? ' · Motivación ' + s.motivation + '/10' : ''}${dl ? ' · <span class="pill blue">Semana de descarga</span>' : ''}</p>${head}${body}${sets.length ? SX_KEY : ''}
         ${asCoach ? `<div class="row gap wrap sx-acts"><button type="button" class="btn small" data-sedit>${ic('edit')} Editar entreno</button><button type="button" class="btn small ghost danger" data-sdel>${ic('trash')} Borrar entreno</button></div>` : ''}`, { wide: true });
       if (asCoach) {
         m0.querySelector('[data-sedit]').onclick = () => editSession(s, sets);
