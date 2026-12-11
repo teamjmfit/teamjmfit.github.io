@@ -3102,7 +3102,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   async function tabNutrition(c, box) {
     const p = (await DB.get('nutrition_plans', c.id, 'client_id')) || {};
-    box.innerHTML = `<form class="card stack" data-nf>
+    S.nfOpen = S.nfOpen || {};
+    box.innerHTML = `<details class="card nf-fold" data-nfd ${S.nfOpen[c.id] === false ? '' : 'open'}><summary><span class="r-chev">${ic('back')}</span><h3>Macros y recomendaciones</h3>${p.kcal ? `<small class="muted">· ${esc(p.kcal)} kcal</small>` : ''}</summary><form class="stack" data-nf>
       <div class="macros-edit">
         <label>Kcal / día<input name="kcal" type="number" value="${esc(p.kcal)}"></label>
         <label>Proteína (g)<input name="protein" type="number" value="${esc(p.protein)}"></label>
@@ -3115,7 +3116,8 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <details ${p.meals ? 'open' : ''}><summary class="muted small">Menú en texto libre (opcional)</summary><label>Menú / distribución de comidas<textarea name="meals" rows="8" placeholder="Desayuno: …&#10;Comida: …&#10;Cena: …">${esc(p.meals)}</textarea></label></details>
       <label>Recomendaciones<textarea name="notes" rows="4" placeholder="Suplementación, comidas libres, intercambios…">${esc(p.notes)}</textarea></label>
       <div class="row"><small class="muted">${p.updated_at ? 'Actualizado ' + ago(p.updated_at) : 'Sin plan todavía'}</small><span class="grow"></span><button class="btn primary">Guardar plan</button></div>
-    </form><div data-mealplan></div>`;
+    </form></details><div data-mealplan></div>`;
+    box.querySelector('[data-nfd]').ontoggle = e => { S.nfOpen[c.id] = e.target.open; };
     const f = box.querySelector('[data-nf]');
     calcCard(c, f, !!p.kcal);
     if (window.JMNutri) window.JMNutri.coachEditor(c, box.querySelector('[data-mealplan]'), f).catch(e => { console.error(e); box.querySelector('[data-mealplan]').innerHTML = `<p class="empty">No se pudo cargar el plan por comidas: ${esc(e.message)}</p>`; });
