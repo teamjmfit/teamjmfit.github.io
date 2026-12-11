@@ -1042,7 +1042,8 @@
     const inApp = act.filter(c => c.user_id), pend = act.filter(c => !c.user_id);
     const LV = [['red', '🔴 Atender ya', 'Más de 3 días sin datos, molestias o caída de rendimiento'], ['amber', '🟡 Vigilar', 'Entreno fallado, peso raro o estancado'], ['green', '🟢 Bien', 'Cumpliendo y progresando']];
     const cnt = lv => inApp.filter(c => (tv(c) || {}).lv === lv).length;
-    const TABS = [['activos', 'Activos', inApp.length], ['semaforo', 'Semáforo', tri ? cnt('red') : null], ['inactivos', 'Inactivos', off.length]];
+    const libres = act.filter(c => canSee(c, 'libre')), simples = act.filter(c => c.simple_mode);
+    const TABS = [['activos', 'Activos', inApp.length], ['semaforo', 'Semáforo', tri ? cnt('red') : null], ['libre', 'Libre', libres.length], ['simple', 'Simple', simples.length], ['inactivos', 'Inactivos', off.length]];
     let tab = S.cliTab || (() => { try { return localStorage.getItem('jmfit-cli-tab'); } catch (e) { return null; } })() || 'activos';
     if (!TABS.some(t => t[0] === tab)) tab = 'activos';
     const CAT = [[/sin registrar|sin datos/, 'Días sin registrar'], [/molestia/, 'Molestias'], [/rendimiento/, 'Caída de rendimiento'], [/sin hacer/, 'Entrenos sin hacer'], [/peso/, 'Peso atípico'], [/estancado/, 'Estancado']];
@@ -1050,6 +1051,8 @@
       if (tab === 'activos') return `<p class="muted small cli-sub">${inApp.length} con la app${pend.length ? ` · ${pend.length} con la invitación pendiente` : ''}. El punto de color es su semáforo.</p>
         ${inApp.length ? list(inApp, false) : '<p class="empty">Ningún cliente activo ha entrado todavía en la app.</p>'}
         ${pend.length ? `<h3 class="sub">Invitación pendiente <small class="muted">· aún no han creado su cuenta</small></h3>${list(pend, false)}` : ''}`;
+      if (tab === 'libre') return libres.length ? `<p class="muted small cli-sub">Con el modo libre: crean sus propias rutinas. Se activa en su ficha → Editar cliente → Qué ve en su app.</p>${list(libres, false)}` : '<p class="empty">Ningún cliente activo tiene el modo libre.</p>';
+      if (tab === 'simple') return simples.length ? `<p class="muted small cli-sub">Con el modo simple (pensado para personas mayores). Se activa en su ficha → Editar cliente → Modo simple.</p>${list(simples, false)}` : '<p class="empty">Ningún cliente activo tiene el modo simple.</p>';
       if (tab === 'inactivos') return off.length ? `<p class="muted small cli-sub">Clientes en pausa o de baja. Para reactivar uno, o cambiar cuándo se borra: su ficha → Editar cliente → Activo.</p>${list(off, false)}` : '<p class="empty">No tienes clientes inactivos.</p>';
       if (!tri) return '<p class="empty">No se pudo calcular el semáforo ahora mismo.</p>';
       const n = inApp.length || 1, cats = CAT.map(([re, l]) => [l, inApp.filter(c => (tv(c) || { why: [] }).why.some(w => w[0] !== 'green' && w[0] !== 'off' && re.test(w[1]))).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...cats.map(x => x[1]));
