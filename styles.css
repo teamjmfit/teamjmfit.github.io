@@ -2502,3 +2502,7 @@ body.simple .sn .np-items .q { font-weight: 800; }
 body.simple .sn .chip { font-size: 18px; padding: 10px 16px; }
 body.simple .sn p, body.simple .sn .meal p { font-size: 19px; line-height: 1.5; }
 body.simple .sn .meal b { font-size: 22px; }
+
+/* Comentarios del cliente en el entreno guardado */
+.sx-gen { margin: 0 0 12px; }
+.sx-fb { margin: 6px 0; font-size: .92em; }
