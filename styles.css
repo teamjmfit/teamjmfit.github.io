@@ -2511,3 +2511,8 @@ body.simple .sn .meal b { font-size: 22px; }
 .tf-pay { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, #e5e5e5); border-radius: 12px; margin-bottom: 10px; }
 .tf-pay input { margin-top: 3px; }
 .tf-nolink [data-k="link"], .tf-nolink .tf-linktxt { display: none; }
+
+/* Elegir: completar el último check-in o hacer uno nuevo */
+.ck-pick { gap: 10px; margin-top: 12px; }
+.ck-pick .btn { flex-direction: column; height: auto; padding: 12px; white-space: normal; }
+.ck-pick small { font-weight: 400; opacity: .85; }
