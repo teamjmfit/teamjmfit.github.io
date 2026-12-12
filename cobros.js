@@ -353,7 +353,8 @@
       <input data-k="months" type="number" min="1" max="36" value="${esc(t.months || 1)}" title="Meses"><small data-pm></small>
       <button type="button" class="icon-btn sm" data-del aria-label="Quitar">${U().ic('trash')}</button>
       ${hasLink ? `<input data-k="link" type="url" value="${esc(t.pay_link || '')}" placeholder="Enlace de pago de Stripe (https://buy.stripe.com/…)" maxlength="300">` : ''}</div>`;
-    const f = modal('Tarifas oficiales', `<p class="muted small">Plan · servicio · precio · meses que cubre. Cambia un precio y se actualizan las cuotas de quien no tenga precio pactado.${hasLink ? ' Con el enlace de pago de Stripe, el cliente ve «Pagar ahora» en sus avisos de renovación y el WhatsApp lo incluye. Si cambias el precio, cambia también el enlace en Stripe.' : ''}</p>
+    const on = () => (window.JMFIT_CONFIG || {}).PAGOS_ONLINE !== false;
+    const f = modal('Tarifas oficiales', `${hasLink ? `<label class="check tf-pay"><input type="checkbox" data-payon ${on() ? 'checked' : ''}><span><b>Mostrar enlaces de pago de Stripe</b><small class="muted"> · «Pagar ahora» en los avisos del cliente y el enlace en el WhatsApp de cobro. Desmarcado: nadie ve los enlaces, pero se conservan.</small></span></label>` : ''}<p class="muted small">Plan · servicio · precio · meses que cubre. Cambia un precio y se actualizan las cuotas de quien no tenga precio pactado.${hasLink ? '<span class="tf-linktxt"> Con el enlace de pago de Stripe, el cliente ve «Pagar ahora» en sus avisos de renovación y el WhatsApp lo incluye. Si cambias el precio, cambia también el enlace en Stripe.</span>' : ''}</p>
       <div class="tf-head small muted"><span>Plan</span><span>Servicio</span><span>Precio</span><span>Meses</span><span>€/mes · ahorro</span><span></span></div>
       <div data-tf>${c.T.map(row).join('')}</div><button type="button" class="btn small" data-add>${U().ic('plus')} Añadir plan</button>`, {
       submitLabel: 'Guardar tarifas', wide: true,
@@ -378,6 +379,12 @@
       }
     });
     const box = f.querySelector('[data-tf]');
+    const showLinks = () => f.classList.toggle('tf-nolink', !on());
+    const po = f.querySelector('[data-payon]');
+    if (po) { showLinks(); po.onchange = async () => {
+      const v = po.checked;
+      try { await DB.upsert('public_texts', { key: 'pagos_online', value: v ? 'on' : 'off', updated_at: new Date().toISOString() }, 'key'); window.JMFIT_CONFIG = Object.assign(window.JMFIT_CONFIG || {}, { PAGOS_ONLINE: v }); showLinks(); toast(v ? 'Enlaces de Stripe visibles' : 'Enlaces de Stripe ocultos', 'ok'); }
+      catch (e) { po.checked = !v; toast('No se pudo guardar: ' + (e.message || e), 'err'); } }; }
     const calc = () => { const rs = [...box.querySelectorAll('.tf-row')];
       rs.forEach(r => { const p = num(r.querySelector('[data-k=price]').value), m = parseInt(r.querySelector('[data-k=months]').value, 10) || 1, s = r.querySelector('[data-k=service]').value;
         const base = rs.find(x => x.querySelector('[data-k=service]').value === s && (parseInt(x.querySelector('[data-k=months]').value, 10) || 1) === 1);
