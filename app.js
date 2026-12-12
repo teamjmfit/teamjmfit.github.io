@@ -5221,7 +5221,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${notices.filter(nt => nt.k !== 'ck').map(nt => `<section class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span></section>`).join('')}</div>
     </div>`;
     const box = $app.querySelector('.content'), home = box.querySelector('.c-home');
-    const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
+    const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => ckStart(c, ckins));
     wireCk(home);
     const REG = { weight: ['Peso de hoy', 'kg', '0.05', 20, 350], steps: ['Pasos de hoy', '', '1', 0, 100000], sleep_h: ['Horas de sueño', 'h', '0.5', 0, 24] };
     home.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => {
@@ -5310,7 +5310,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <div class="row-w"><input name="weight" type="number" step="0.1" min="20" max="350" inputmode="decimal" value="${dm.weight ?? ''}" placeholder="kg" aria-label="Peso en kilos"><button class="sm-btn" style="width:auto;min-width:140px">${dm.date ? 'Actualizar' : 'Guardar'}</button></div>
         <p class="muted small">Mejor en ayunas, al levantarte.</p></form>
     </div>`;
-    $app.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
+    $app.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => ckStart(c, ckins));
     const fm = $app.querySelector('[data-sw]');
     fm.onsubmit = async e => {
       e.preventDefault();
@@ -5743,7 +5743,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${!routines.length && !events.length ? '<p class="empty">Tu entrenador todavía no ha publicado tus rutinas.</p>' : ''}</div>`;
     const box = $app.querySelector('.content'), dayBox = box.querySelector('[data-day]');
     const wire = root => {
-      root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => checkinForm(c));
+      root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => ckStart(c, ckins));
       root.querySelectorAll('[data-evdone]').forEach(b => b.onclick = async () => { b.disabled = true; try { await safe(() => DB.rpc('set_event_done', { p_id: b.dataset.evdone, p_done: b.dataset.on === '1' }), b.dataset.on === '1' ? '¡Hecho! 💪' : ''); } catch (e) { b.disabled = false; return; } clientToday(); });
     };
     function drawDay() {
@@ -5788,7 +5788,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (canSee(c, 'libre')) freeRoutines(c, rHome).then(() => applyLayout('rutina', rHome)).catch(e => console.warn('modo libre', e));
     drawDay();
     requestAnimationFrame(() => { const st0 = box.querySelector('[data-strip]'), sb = st0 && st0.querySelector('.sel'); if (sb) st0.scrollLeft = Math.max(0, sb.getBoundingClientRect().left - st0.getBoundingClientRect().left + st0.scrollLeft - 12); });
-    noticePopup(c, notices.filter(nt => nt.k !== 'ck' || (c.remind_checkin !== false && (nt.key || nt.late))), t0);
+    noticePopup(c, notices.filter(nt => nt.k !== 'ck' || (c.remind_checkin !== false && (nt.key || nt.late))), t0, ckins);
   }
 
   // ---------- Modo libre (031): el cliente crea sus rutinas (ejercicios, series, reps, RIR) y las entrena
@@ -5887,7 +5887,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     return out;
   }
   // Ventana al entrar, una vez al día por aviso
-  function noticePopup(c, list, t0) {
+  function noticePopup(c, list, t0, ckins) {
     if (!list.length || document.querySelector('.modal-back')) return;
     const key = 'jmfit-avisos-' + t0; let seen = [];
     try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { seen = []; }
@@ -5896,7 +5896,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const ck = fresh.some(nt => nt.k === 'ck');
     modal(fresh.length > 1 ? 'Tienes avisos' : 'Aviso', `<div class="notice-list">${fresh.map(nt => `<div class="notice n-${nt.k}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span>${nt.k === 'pay' ? payBtn(c) : ''}</div>`).join('')}</div>`, {
       submitLabel: ck ? 'Hacer check-in ahora' : 'Entendido',
-      onSubmit: () => { if (ck) setTimeout(() => checkinForm(c), 60); }
+      onSubmit: () => { if (ck) setTimeout(() => ckStart(c, ckins), 60); }
     });
   }
 
@@ -5990,6 +5990,20 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     try { const r = await DB.get('public_texts', 'checkin_form', 'key'); v = r && r.value ? JSON.parse(r.value) : {}; } catch (e) { v = {}; }
     v = Object.assign({ hidden: [], labels: {}, hints: {}, extra: [] }, v || {});
     S.ckCfg = { t: Date.now(), v }; return v;
+  }
+  // Al pulsar «Enviar check-in»: si el último es reciente, ofrece completarlo (p. ej. subir las fotos) en vez de rellenar otro desde cero
+  async function ckStart(c, ckins) {
+    const last = (ckins || []).filter(k => k && k.date && (!k.client_id || k.client_id === c.id)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    const ago = last ? Math.round((new Date(today() + 'T12:00:00') - new Date(String(last.date).slice(0, 10) + 'T12:00:00')) / 864e5) : 99;
+    if (!last || last.source === 'harbiz' || ago > 10) return checkinForm(c);
+    const m = modal('Check-in', `<p>Tu último check-in es del <b>${esc(fmtDate(last.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</b>.</p>
+      <div class="stack ck-pick"><button type="button" class="btn primary block" data-ckold>${ic('camera')} Completar ese check-in <small>(añadir fotos o cambiar algo; lo que pusiste se queda)</small></button>
+      <button type="button" class="btn block" data-cknew>${ic('inbox')} Hacer uno nuevo</button></div>`);
+    m.querySelector('[data-cknew]').onclick = () => { closeModal(); checkinForm(c); };
+    m.querySelector('[data-ckold]').onclick = async () => {
+      let photos = []; try { photos = await DB.list('checkin_photos', { eq: { checkin_id: last.id } }); } catch (e) { photos = []; }
+      closeModal(); checkinForm(c, { edit: { k: last, photos } });
+    };
   }
   async function checkinForm(c, opts = {}) {
     const cfg = opts.cfg || await checkinCfg().catch(() => ({ hidden: [], labels: {}, hints: {}, extra: [] }));
