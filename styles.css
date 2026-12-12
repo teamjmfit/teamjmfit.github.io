@@ -2516,3 +2516,4 @@ body.simple .sn .meal b { font-size: 22px; }
 .ck-pick { gap: 10px; margin-top: 12px; }
 .ck-pick .btn { flex-direction: column; height: auto; padding: 12px; white-space: normal; }
 .ck-pick small { font-weight: 400; opacity: .85; }
+.ck-editbtn { margin: 4px 0 10px; }

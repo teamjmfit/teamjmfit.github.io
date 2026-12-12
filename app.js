@@ -3427,7 +3427,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     // En Rutinas (entrenador) solo se muestra la lista de entrenos; en su Progreso ya no aparece
     if (only) { const keep = box.querySelector('[data-po="entrenos"]'); box.replaceChildren(keep); }
     else if (coachV) { const e0 = box.querySelector('[data-po="entrenos"]'); if (e0) e0.remove(); }
-    const ckBtn = box.querySelector('[data-ck]'); if (ckBtn) ckBtn.onclick = () => checkinForm(c);
+    const ckBtn = box.querySelector('[data-ck]'); if (ckBtn) ckBtn.onclick = () => ckStart(c, checkins);
     const wcBox = box.querySelector('[data-wchart]');
     const drawW = () => {
       const from = wr === 'all' ? '' : addDays(today(), -Number(wr)), ps = wpts.filter(x => x.d >= from), use = ps.length > 1 ? ps : wpts.slice(-2);
@@ -3480,7 +3480,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       });
       const mb = ckBox.querySelector('[data-ckmore]'); if (mb) mb.onclick = () => { ckShown += 10; drawCks(); };
     };
-    if (checkins.length && ckBox) drawCks();
+    if (checkins.length && ckBox) {
+      drawCks();
+      // el cliente ve su último check-in ya abierto (con «Editar» a mano para añadir fotos o corregir)
+      if (!asCoach && !preview) { const r0 = ckBox.querySelector('.ck-item .ck-row'); if (r0) r0.click(); }
+    }
     // Entrenos: los últimos; cada uno se abre en su propio apartado
     const sBox = box.querySelector('[data-ses]');
     let sShown = 8;
@@ -3951,6 +3955,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const dw = prev && prev.weight && k.weight ? Number(k.weight) - Number(prev.weight) : null;
     el.innerHTML = `${who ? `<a class="ck-who" href="#/cliente/${who.id}/progreso">${esc(who.name)}</a>` : ''}<header><b>${fmtDate(k.date, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${k.weight ? `<span class="pill">${fmtKg(k.weight)} kg${dw != null ? ` · ${dw > 0 ? '+' : ''}${fmtKg(dw)}` : ''}</span>` : ''}${k.source === 'harbiz' ? '<span class="pill">Harbiz</span>' : ''}
         ${asCoach ? `<span class="grow"></span><button type="button" class="icon-btn sm" data-delck aria-label="Borrar check-in" title="Borrar check-in">${ic('trash')}</button>` : ''}</header>
+      ${!asCoach && canEdit && k.source !== 'harbiz' ? `<button type="button" class="btn small primary ck-editbtn" data-editck>✏️ Editar o añadir fotos</button>` : ''}
       ${ten.length ? `<div class="ck-grid">${ten.map(([key]) => `<span class="${tone(key, k[key])}"><small>${short[key]}</small><b>${k[key]}</b></span>`).join('')}</div>` : ''}
       ${k.steps != null || k.sleep_h != null ? `<p class="small">${[k.steps != null ? `👣 ${Number(k.steps).toLocaleString('es-ES')} pasos/día` : '', k.sleep_h != null ? `😴 ${fmtKg(k.sleep_h)} h de sueño` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       ${old.length ? `<div class="scores">${old.map(m => `<span>${m[0]} <b>${'●'.repeat(m[1])}${'○'.repeat(Math.max(0, 5 - m[1]))}</b></span>`).join('')}</div>` : ''}
@@ -3961,7 +3966,6 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       <div class="ck-pics" data-photos hidden></div>
       ${window.JMAnalysis && (asCoach || canSee(who || S.client, 'mejoras')) ? `<button type="button" class="btn small an-btn" data-analyze>${asCoach ? '📊 Análisis de la semana' : '💪 Mis mejoras de la semana'}</button>` : ''}
       ${k.coach_reply ? `<p class="reply"><b>Respuesta:</b> ${nl2br(k.coach_reply)}</p>` : ''}
-      ${!asCoach && canEdit && k.source !== 'harbiz' ? `<button type="button" class="btn small ghost" data-editck>✏️ Editar mi último check-in <small class="muted">(¿falta la foto?)</small></button>` : ''}
       ${asCoach ? `<form class="row gap" data-reply><input name="r" placeholder="${k.coach_reply ? 'Cambiar respuesta…' : 'Responder al check-in…'}"><button class="btn small">${k.coach_seen ? 'Responder' : 'Revisado'}</button></form>` : ''}`;
     const anb = el.querySelector('[data-analyze]'); if (anb) anb.onclick = () => openAnalysis(k, asCoach, who || (asCoach ? null : S.client));
     // fotos: las de cada postura y, si es antiguo, la única foto que tenía
