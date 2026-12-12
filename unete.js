@@ -5,15 +5,15 @@
   const TZ = 'Atlantic/Canary';
   // Enlaces de pago de Stripe (los mismos que Tarifas en la app; si cambian allí, cámbialos aquí)
   const PAY = {
-    'Mensual Entreno': 'https://buy.stripe.com/dRm3cu45N2jzgcF0Qh0Ba00',
+    'Mensual Entreno': 'https://buy.stripe.com/3cI00ifOv5vLgcFeH70Ba0c',
     'Mensual Nutrición': 'https://buy.stripe.com/7sY00ifOvgap7G91Ul0Ba01',
     'Mensual Mixto': 'https://buy.stripe.com/cNidR88m3f6l2lPeH70Ba09',
-    'Trimestral Entreno': 'https://buy.stripe.com/9B614m0TBe2h7G97eF0Ba03',
-    'Trimestral Nutrición': 'https://buy.stripe.com/cNi14m7hZgap9Oh56x0Ba04',
-    'Trimestral Mixto': 'https://buy.stripe.com/4gMeVcaub8HXf8B9mN0Ba0a',
-    'Semestral Entreno': 'https://buy.stripe.com/4gM7sK7hZcYdd0t42t0Ba06',
-    'Semestral Nutrición': 'https://buy.stripe.com/eVq14maubbU9e4x42t0Ba07',
-    'Semestral Mixto': 'https://buy.stripe.com/aFa7sK6dV9M1aSleH70Ba0b'
+    'Trimestral Entreno': 'https://buy.stripe.com/cNieVcdGn8HX5y10Qh0Ba0d',
+    'Trimestral Nutrición': 'https://buy.stripe.com/eVq28qdGn7DT3pTaqR0Ba0e',
+    'Trimestral Mixto': 'https://buy.stripe.com/fZueVcdGngapf8B56x0Ba0f',
+    'Semestral Entreno': 'https://buy.stripe.com/dRm14mgSze2h0dH56x0Ba0g',
+    'Semestral Nutrición': 'https://buy.stripe.com/eVq14mgSz1fv2lP1Ul0Ba0h',
+    'Semestral Mixto': 'https://buy.stripe.com/bJe4gy8m33nD2lPaqR0Ba0i'
   };
   // Horario de llamadas (hora de Canarias). 0 = domingo … 6 = sábado. Cada franja dura una hora.
   const HOURS = { 1: [16, 17], 2: [16, 17], 3: [16, 17], 4: [16, 17], 6: [15, 16, 17], 0: [10, 11, 12, 16, 17, 18] };
