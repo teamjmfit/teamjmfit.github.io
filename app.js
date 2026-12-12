@@ -297,6 +297,7 @@
     try {
       const [p, c] = await Promise.all([DB.profile(), DB.myClient().catch(() => null)]);
       S.profile = p; S.client = p && p.role === 'client' ? c : null;
+      if (p) await loadPayFlag();
       if (p && DB.mode === 'live') { const v = slotsGet(); v[SLOT] = { role: p.role, name: (S.client && S.client.name) || p.full_name || p.email || '' }; slotsSet(v); }
       try { if (p) localStorage.setItem(BOOT_KEY, JSON.stringify({ profile: p, client: S.client })); else localStorage.removeItem(BOOT_KEY); } catch (e) {}
     } catch (e) { console.error(e); if (!shown) S.profile = null; }
@@ -5863,6 +5864,10 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
 
   // ---------- Avisos al cliente: check-in pendiente (desde el viernes) y renovación del plan (2 días antes, 1 día antes y el día)
   // El entrenador los activa o desactiva por cliente en «Editar cliente».
+  // Interruptor de pagos online (Cobros → Tarifas): guardado en public_texts «pagos_online»; sin él manda config.js
+  async function loadPayFlag() {
+    try { const r = await DB.get('public_texts', 'pagos_online', 'key'); if (r && (r.value === 'on' || r.value === 'off')) window.JMFIT_CONFIG = Object.assign(window.JMFIT_CONFIG || {}, { PAGOS_ONLINE: r.value === 'on' }); } catch (e) { /* sin tabla: config.js */ }
+  }
   // Enlace de pago de Stripe de su plan (051): tarjeta, Apple Pay o Klarna en 3 plazos
   const payLink = c => ((window.JMFIT_CONFIG || {}).PAGOS_ONLINE !== false && c && /^https:\/\/[^\s"'<>]+$/.test(String(c.pay_link || '')) ? c.pay_link : '');
   const payBtn = (c, cls = 'btn small primary') => payLink(c) ? `<a class="${cls}" href="${esc(payLink(c))}" target="_blank" rel="noopener" data-paylink>${ic('euro')} Pagar ahora</a>` : '';
