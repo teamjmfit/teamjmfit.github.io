@@ -2508,7 +2508,7 @@ body.simple .sn .meal b { font-size: 22px; }
 .sx-fb { margin: 6px 0; font-size: .92em; }
 
 /* Tarifas: interruptor de enlaces de Stripe */
-.tf-pay { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, #e5e5e5); border-radius: 12px; margin-bottom: 10px; }
+.tf-pay { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
 .tf-pay input { margin-top: 3px; }
 .tf-nolink [data-k="link"], .tf-nolink .tf-linktxt { display: none; }
 
@@ -2523,7 +2523,7 @@ body.simple .sn .meal b { font-size: 22px; }
 .wk-ex { padding: 16px 14px; }
 .wk-ex header { margin-bottom: 12px; }
 .wk-ex header b { font-size: 19px; line-height: 1.2; }
-.wk-ex .wk-spec { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--ink, inherit); }
+.wk-ex .wk-spec { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--text); }
 .wk-ex .wk-spec small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .sets-h { font-size: 12px; }
 .set { padding: 7px 2px; }
@@ -2551,10 +2551,10 @@ body.simple .sn .meal b { font-size: 22px; }
 .wr-dots button { border: 0; cursor: pointer; font: inherit; padding: 0; height: 36px; border-radius: 9px; background: var(--card2); display: grid; place-items: center; position: relative; }
 .wr-dots button small { font-size: 12px; font-weight: 700; color: var(--muted); }
 .wr-dots button.w { background: color-mix(in srgb, var(--green) 22%, var(--card2)); } .wr-dots button.w small { color: var(--green); }
-.wr-dots button.hoy { box-shadow: inset 0 0 0 2px var(--line); }
+.wr-dots button.hoy { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 22%, transparent); }
 .wr-dots button.sel { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card2)); }
 .wr-dots button.sel small { color: var(--accent); }
 .wr-dots button.fut { opacity: .45; cursor: default; }
 .wr-dots button.s::after { content: ''; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--f, var(--accent)); }
-.wr-for { margin: 8px 2px 0; color: var(--muted); } .wr-for b { color: var(--ink, inherit); }
+.wr-for { margin: 8px 2px 0; color: var(--muted); } .wr-for b { color: var(--text); }
 .fh-regs .wr-dots { margin-top: 10px; }
