@@ -5199,21 +5199,27 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const thisW = dmW.filter(x => x.date >= wkS && x.date <= t0), lastW = dmW.filter(x => x.date < wkS);
     const aW = avgOf(thisW, 'weight'), aW0 = avgOf(lastW, 'weight'), aS = avgOf(thisW, 'sleep_h'), aP = avgOf(thisW, 'steps');
     const dW = aW != null && aW0 != null ? Math.round((aW - aW0) * 10) / 10 : null;
-    const dots = [0, 1, 2, 3, 4, 5, 6].map(k => { const ds = addDays(wkS, k), x = dmW.find(y => y.date === ds); return `<i class="${x && x.weight != null ? 'w' : ''} ${x && x.sleep_h != null ? 's' : ''} ${ds === t0 ? 'hoy' : ''} ${ds > t0 ? 'fut' : ''}" title="${esc(DIAS[k + 1])}"><small>${DIAS_C[k + 1]}</small></i>`; }).join('');
+    // día al que se apunta el registro (por defecto hoy; se puede elegir otro día ya pasado de esta semana)
+    let rd = S.regDay && S.regDay.wk === wkS && S.regDay.ds <= t0 ? S.regDay.ds : t0;
+    const valsOn = ds => (ds === t0 ? m : dmW.find(y => y.date === ds) || {});
+    const dotsHtml = () => [0, 1, 2, 3, 4, 5, 6].map(k => { const ds = addDays(wkS, k), x = dmW.find(y => y.date === ds) || (ds === t0 && (m.weight != null || m.sleep_h != null) ? m : null); return `<button type="button" data-rd="${ds}" ${ds > t0 ? 'disabled' : ''} aria-pressed="${ds === rd}" aria-label="Apuntar el ${esc(DIAS[k + 1])}" class="${x && x.weight != null ? 'w' : ''} ${x && x.sleep_h != null ? 's' : ''} ${ds === t0 ? 'hoy' : ''} ${ds > t0 ? 'fut' : ''} ${ds === rd ? 'sel' : ''}"><small>${DIAS_C[k + 1]}</small></button>`; }).join('');
+    const dots = dotsHtml();
     const weekReg = `<section class="card wr-card"><div class="row"><h3 class="grow">Tu registro</h3><small class="muted">${thisW.filter(x => x.weight != null).length}/${d} días con peso</small></div><!--REG--><p class="wr-sub muted small">Media de esta semana</p>
       <div class="wr-tiles"><div><small>Peso medio</small><b>${aW != null ? esc(fmtKg(Math.round(aW * 10) / 10)) : '–'}<em> kg</em></b><span class="${dW == null ? '' : dW > 0 ? 'up' : dW < 0 ? 'dn' : ''}">${dW == null ? (aW != null ? 'sin semana anterior' : 'apunta tu peso') : (dW > 0 ? '+' : '') + esc(fmtKg(dW)) + ' kg vs sem. pasada'}</span></div>
         <div><small>Sueño medio</small><b>${aS != null ? esc(fmtKg(Math.round(aS * 10) / 10)) : '–'}<em> h</em></b><span>${aS == null ? 'apunta tus horas' : aS >= 7 ? 'bien 👍' : 'intenta llegar a 7 h'}</span></div>
         <div><small>Pasos medios</small><b>${aP != null ? Math.round(aP).toLocaleString('es-ES') : '–'}</b><span>al día</span></div></div>
-      <div class="wr-dots">${dots}</div></section>`;
+</section>`;
     // cumplimiento del mes: entrenos hechos / pautados desde el día 1 hasta hoy
     const m1 = t0.slice(0, 8) + '01'; let moPl = 0; for (let ds = m1; ds <= t0; ds = addDays(ds, 1)) moPl += plannedOn(ds).length;
     const moDn = done.filter(s => String(s.started_at).slice(0, 10) >= m1).length, moPct = moPl ? Math.min(100, Math.round(moDn / moPl * 100)) : null;
     const ringSvg = frac => `<svg viewBox="0 0 100 100" width="96" height="96"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--card2)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(Math.max(0, Math.min(1, frac)) * CR).toFixed(1)} ${CR.toFixed(1)}"/></svg>`;
     const rings = `<div class="fh-rings"><a class="fh-ring" href="#/rutina"><div class="rg">${ringSvg(wkDn / wkTot)}<div><span><b>${wkDn}/${wkTot}</b><small>entrenos</small></span></div></div><span>Esta semana</span></a>
       <a class="fh-ring" href="#/progreso"><div class="rg">${ringSvg(moPct == null ? 0 : moPct / 100)}<div><span><b>${moPct == null ? '–' : moPct + '%'}</b><small>${moPl ? moDn + ' de ' + moPl : 'sin plan'}</small></span></div></div><span>Cumplimiento del mes</span></a></div>`;
-    const tile = (k, l, unit, svg) => `<button type="button" class="fh-reg" data-reg="${k}">${svg}<span class="l">${l}</span><span class="v ${m[k] != null ? 'ok' : ''}">${m[k] != null ? esc(k === 'steps' ? Number(m[k]).toLocaleString('es-ES') : fmtKg(m[k])) + (unit ? ' ' + unit : '') : '+ ' + unit}</span></button>`;
+    const tile = (k, l, unit, svg, mm = valsOn(rd)) => `<button type="button" class="fh-reg" data-reg="${k}">${svg}<span class="l">${l}</span><span class="v ${mm[k] != null ? 'ok' : ''}">${mm[k] != null ? esc(k === 'steps' ? Number(mm[k]).toLocaleString('es-ES') : fmtKg(mm[k])) + (unit ? ' ' + unit : '') : '+ ' + unit}</span></button>`;
+    const rdTxt = () => (rd === t0 ? 'Apuntas para <b>hoy</b> · toca otro día si se te olvidó' : `Apuntas para el <b>${esc(fmtDate(rd, { weekday: 'long', day: 'numeric' }))}</b> · <button type="button" class="link" data-rdtoday>volver a hoy</button>`);
     const S18 = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    const regHtml = `<div class="fh-regs wr-today" aria-label="Registrar hoy"><div>${tile('weight', 'Peso', 'kg', S18('<path d="M6 3h12l2 6H4zM4 9v12h16V9M9 14h6"/>'))}${tile('steps', 'Pasos', '', S18('<path d="M9 4c-2 0-3 2-3 5s2 4 2 7v3h4v-3c0-3 1-3 1-7s-1-5-4-5zM17 8c1 0 2 1 2 3s-1 3-1 5v3h-3"/>'))}${tile('sleep_h', 'Sueño', 'h', S18('<path d="M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z"/>'))}</div></div>`;
+    const tilesHtml = () => `${tile('weight', 'Peso', 'kg', S18('<path d="M6 3h12l2 6H4zM4 9v12h16V9M9 14h6"/>'))}${tile('steps', 'Pasos', '', S18('<path d="M9 4c-2 0-3 2-3 5s2 4 2 7v3h4v-3c0-3 1-3 1-7s-1-5-4-5zM17 8c1 0 2 1 2 3s-1 3-1 5v3h-3"/>'))}${tile('sleep_h', 'Sueño', 'h', S18('<path d="M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z"/>'))}`;
+    const regHtml = `<div class="fh-regs wr-today" aria-label="Registrar"><div data-regtiles>${tilesHtml()}</div><div class="wr-dots">${dots}</div><p class="wr-for small" data-rdtxt>${rdTxt()}</p></div>`;
     const ck = notices.filter(nt => nt.k === 'ck');
     $app.querySelector('.content').innerHTML = `<div class="c-home h2">
       ${ck.map(nt => `<section class="notice n-ck ck-pin ${nt.late ? 'late' : ''}"><span class="n-ic">${ic(nt.ic)}</span><span class="grow"><b>${esc(nt.t)}</b><small>${esc(nt.s)}</small></span><button type="button" class="btn small primary" data-evck>${esc(nt.btn)}</button></section>`).join('')}
@@ -5227,20 +5233,32 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     const box = $app.querySelector('.content'), home = box.querySelector('.c-home');
     const wireCk = root => root.querySelectorAll('[data-evck]').forEach(b => b.onclick = () => ckStart(c, ckins));
     wireCk(home);
-    const REG = { weight: ['Peso de hoy', 'kg', '0.05', 20, 350], steps: ['Pasos de hoy', '', '1', 0, 100000], sleep_h: ['Horas de sueño', 'h', '0.5', 0, 24] };
-    home.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => {
-      const k = b.dataset.reg, [ttl, unit, step, mn, mx] = REG[k];
-      modal(ttl, `<label>${esc(ttl)}<span class="u-in"><input name="v" type="number" step="${step}" min="${mn}" max="${mx}" inputmode="decimal" value="${m[k] ?? ''}" placeholder="–" autofocus>${unit ? `<i>${unit}</i>` : ''}</span></label>${k === 'weight' ? '<p class="muted small">Pésate en ayunas, nada más levantarte: lo que cuenta es la media semanal.</p>' : ''}`, {
+    const REG = { weight: ['Peso', 'kg', '0.05', 20, 350], steps: ['Pasos', '', '1', 0, 100000], sleep_h: ['Horas de sueño', 'h', '0.5', 0, 24] };
+    const wireReg = () => home.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => {
+      const k = b.dataset.reg, [ttl0, unit, step, mn, mx] = REG[k], mm = valsOn(rd), day = rd;
+      const ttl = `${ttl0} ${day === t0 ? 'de hoy' : 'del ' + fmtDate(day, { weekday: 'long', day: 'numeric' })}`;
+      modal(ttl, `<label>${esc(ttl)}<span class="u-in"><input name="v" type="number" step="${step}" min="${mn}" max="${mx}" inputmode="decimal" value="${mm[k] ?? ''}" placeholder="–" autofocus>${unit ? `<i>${unit}</i>` : ''}</span></label>${k === 'weight' ? '<p class="muted small">Pésate en ayunas, nada más levantarte: lo que cuenta es la media semanal.</p>' : ''}`, {
         submitLabel: 'Guardar',
         onSubmit: async (f, fd) => {
           const x = String(fd.get('v') || '').replace(',', '.').trim(), val = x === '' ? null : Number(x);
           if (val == null || isNaN(val) || val < mn || val > mx) { toast('Escribe un valor válido', 'err'); throw new Error('v'); }
-          const row = { client_id: c.id, date: t0, weight: m.weight ?? null, steps: m.steps ?? null, sleep_h: m.sleep_h ?? null };
+          const row = { client_id: c.id, date: day, weight: mm.weight ?? null, steps: mm.steps ?? null, sleep_h: mm.sleep_h ?? null };
           row[k] = k === 'steps' ? Math.round(val) : val;
           await safe(() => DB.upsert('daily_metrics', row, 'client_id,date'), 'Guardado ✓');
+          S.regDay = { wk: wkS, ds: day };
           clientHome();
         }
       });
+    });
+    wireReg();
+    const pickDay = ds => { rd = ds; S.regDay = { wk: wkS, ds };
+      const t = home.querySelector('[data-regtiles]'); if (t) t.innerHTML = tilesHtml();
+      const tx = home.querySelector('[data-rdtxt]'); if (tx) tx.innerHTML = rdTxt();
+      const dd = home.querySelector('.wr-dots'); if (dd) dd.innerHTML = dotsHtml();
+      wireReg(); };
+    home.addEventListener('click', e => {
+      const b = e.target.closest('[data-rd]'); if (b && !b.disabled) return pickDay(b.dataset.rd);
+      if (e.target.closest('[data-rdtoday]')) pickDay(t0);
     });
     wireInstall(box); wirePushCard(box, false);
     askBasics(c);
