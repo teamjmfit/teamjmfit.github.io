@@ -2517,3 +2517,33 @@ body.simple .sn .meal b { font-size: 22px; }
 .ck-pick .btn { flex-direction: column; height: auto; padding: 12px; white-space: normal; }
 .ck-pick small { font-weight: 400; opacity: .85; }
 .ck-editbtn { margin: 4px 0 10px; }
+
+/* Entreno más grande y limpio (12/2026) */
+.wk-list { padding: 14px 10px; display: flex; flex-direction: column; gap: 14px; }
+.wk-ex { padding: 16px 14px; }
+.wk-ex header { margin-bottom: 12px; }
+.wk-ex header b { font-size: 19px; line-height: 1.2; }
+.wk-ex .wk-spec { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--ink, inherit); }
+.wk-ex .wk-spec small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.sets-h { font-size: 12px; }
+.set { padding: 7px 2px; }
+.set .sn { font-size: 20px; }
+.set .prev { font-size: 14px; }
+.set input, .set select { font-size: 19px; padding: 12px 4px; min-height: 48px; }
+.set .tick { min-height: 48px; }
+.wk-ex .note { font-size: 14.5px; }
+.wk-acts { opacity: .85; }
+/* Aviso de «toca la siguiente serie»: pantalla completa, se quita al tocar */
+.rest-done { position: fixed; inset: 0; left: 0; bottom: 0; transform: none; width: auto; z-index: 80; padding: 24px; border: 0; border-radius: 0; background: rgba(15, 13, 9, .94); display: flex; align-items: center; justify-content: center; text-align: center; }
+.rest-done::after { display: none; }
+.rest-done .rd-in { display: flex; flex-direction: column; gap: 14px; align-items: center; max-width: 420px; }
+.rest-done b { font: 800 clamp(34px, 9vw, 52px)/1.1 var(--head); text-transform: uppercase; color: #e6b75a; }
+.rest-done small { font-size: 22px; font-weight: 700; color: #f6efe2; opacity: 1; }
+.rest-done span { font-size: 18px; color: #f6efe2; opacity: .85; }
+.rest-done em { margin-top: 18px; font-style: normal; font-size: 14px; color: #f6efe2; opacity: .6; }
+.rest-done.show { animation: rdfull .3s ease-out; }
+@keyframes rdfull { from { opacity: 0; } to { opacity: 1; } }
+.rest-done.show .rd-in { animation: rdin .4s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes rdin { from { transform: scale(.85); } to { transform: scale(1); } }
+.wk-acts { flex-wrap: nowrap; gap: 6px; }
+.wk-acts .btn.small { padding: 6px 10px; font-size: 13px; min-height: 34px; }

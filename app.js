@@ -6207,15 +6207,14 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       ${w.ex.length > 1 ? `<div class="wk-foldall"><button type="button" class="link" data-foldall="1">Plegar todos</button><button type="button" class="link" data-foldall="0">Desplegar todos</button></div>` : ''}
       <div class="wk-list">${w.ex.map((e, ei) => `
         <section class="card wk-ex ${e.sets.every(s => s.done) ? 'complete' : ''} ${e.ss ? 'ss ss-' + esc(e.ss) : ''} ${w.fold && w.fold[ei] ? 'shut' : ''}" data-ei="${ei}">${e.ss ? `<span class="ss-tag">Superserie ${esc(e.ss)}${(() => { const g = w.ex.filter(x => x.ss === e.ss); return g.length > 1 ? ' · ' + (g.indexOf(e) + 1) + '/' + g.length + ' · sin descanso entre ellos' : ''; })()}</span>` : ''}
-          <header><span class="num">${ei + 1}</span><div class="grow"><b>${esc(e.name)}</b>${e.orig ? `<small class="wk-swapped">Cambiado · antes: ${esc(e.orig)} <button type="button" class="link" data-unswap>Deshacer</button></small>` : ''}<small>${e.sets.filter(x => x.tag !== 'D' && x.tag !== 'A').length} × ${esc(e.reps)}${e.sets.some(x => x.tag === 'ISO') ? ' s' : ''}${e.load ? ' · ' + esc(e.load) : ''} · ${ic('clock', 'xs')} ${e.rest}"</small>${e.scheme ? `<small class="wk-scheme">${esc(e.scheme)}</small>` : ''}</div>
+          <header><span class="num">${ei + 1}</span><div class="grow"><b>${esc(e.name)}</b>${e.orig ? `<small class="wk-swapped">Cambiado · antes: ${esc(e.orig)} <button type="button" class="link" data-unswap>Deshacer</button></small>` : ''}<span class="wk-spec">${(n => `${n} ${n === 1 ? 'serie' : 'series'}`)(e.sets.filter(x => x.tag !== 'D' && x.tag !== 'A').length)} × ${esc(e.reps)} ${e.sets.some(x => x.tag === 'ISO') ? 's' : 'reps'}${e.load ? ' · ' + esc(e.load) : ''}<small>${ic('clock', 'xs')} ${e.rest}" descanso</small></span>${e.scheme ? `<small class="wk-scheme">${esc(e.scheme)}</small>` : ''}</div>
             ${mediaInfo(e.media) ? `<button type="button" class="icon-btn ${openMedia.has(ei) ? 'on' : ''}" data-media title="Ver técnica" aria-label="Ver técnica">${ic('video')}</button>` : ''}
             <span class="wk-sum">${e.sets.filter(x => x.done).length}/${e.sets.length}${e.sets.every(x => x.done) ? ' ✓' : ''}</span>
             <button type="button" class="icon-btn wk-fold" data-fold aria-expanded="${!(w.fold && w.fold[ei])}" title="${w.fold && w.fold[ei] ? 'Desplegar' : 'Plegar'}" aria-label="${w.fold && w.fold[ei] ? 'Desplegar' : 'Plegar'} ${esc(e.name)}">${ic('next')}</button></header>
           <div class="wk-body">
           ${openMedia.has(ei) ? mediaFacade(e.media) : ''}
-          ${e.prevAt ? `<p class="muted small last">Última vez ${esc(ago(e.prevAt))}: ${e.prev.map(p => `${p.w != null ? fmtKg(p.w) + ' kg' : '–'} × ${p.r ?? '–'} reps`).join(' · ')}</p>` : ''}
           ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ''}
-          <div class="sets ${e.it ? 'with-x' : ''}"><div class="sets-h"><span>Serie</span><span>Anterior</span><span>kg</span><span>${e.sets.some(x => x.tag === 'ISO') ? 'Seg' : 'Reps'}</span>${e.it ? `<span>${e.it.toUpperCase()}</span>` : ''}<span></span></div>
+          <div class="sets ${e.it ? 'with-x' : ''}"><div class="sets-h"><span>Serie</span><span ${e.prevAt ? `title="Última vez ${esc(ago(e.prevAt))}"` : ''}>Anterior</span><span>kg</span><span>${e.sets.some(x => x.tag === 'ISO') ? 'Seg' : 'Reps'}</span>${e.it ? `<span>${e.it.toUpperCase()}</span>` : ''}<span></span></div>
           ${(() => { let n = 0; return e.sets.map(s => (s.tag === 'D' || s.tag === 'A' ? '' : String(++n))); })().map((lbl, si) => [lbl, e.sets[si], si]).map(([lbl, s, si]) => `<div class="set ${s.done ? 'done' : ''} ${s.tag ? 'tag-' + s.tag : ''}" data-si="${si}"><span class="sn">${s.tag === 'TOP' ? 'TOP' : s.tag === 'BO' ? 'BO' : s.tag === 'D' ? '↓' : s.tag === 'A' ? 'Apr' : s.tag === 'AMRAP' ? 'MAX' : s.tag === 'CL' ? lbl + '<i>CL</i>' : lbl}</span>
             <span class="prev">${(pv => pv ? `${pv.w != null ? fmtKg(pv.w) : '–'}×${pv.r ?? '–'}${pv.x != null ? `<small> @${pv.x === 'F' ? 'Fallo' : fmtKg(pv.x)}</small>` : ''}` : '–')(s.tag === 'A' ? null : e.prev[si - e.sets.slice(0, si).filter(x => x.tag === 'A').length])}</span>
             <input inputmode="decimal" data-f="w" value="${esc(s.w)}" placeholder="${s.pct ? '−' + s.pct + ' %' : s.ap ? '~' + s.ap + ' %' : '–'}" aria-label="Kilos serie ${si + 1}${s.tag === 'D' ? ' (bajada)' : s.tag === 'BO' ? ' (back-off)' : s.tag === 'TOP' ? ' (top set)' : s.tag === 'A' ? ' (aproximación)' : ''}">
@@ -6396,8 +6395,9 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
   function restDone(next) {
     const b = document.querySelector('[data-restdone]'); if (!b) { toast('¡A por la siguiente serie!', 'ok'); return; }
     b.innerHTML = `<b>⏱️ ¡Toca la siguiente serie!</b>${next ? `<small>${esc(next)}</small>` : ''}<span>${esc(MOTIV[Math.floor(Math.random() * MOTIV.length)])}</span>`;
+    b.innerHTML = `<div class="rd-in">${b.innerHTML}<em>Toca la pantalla para seguir</em></div>`;
     b.hidden = false; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-    clearTimeout(restDone.t); restDone.t = setTimeout(() => { b.hidden = true; }, 7000);
+    clearTimeout(restDone.t);   // se queda en pantalla hasta que se toca
     b.onclick = () => { b.hidden = true; };
   }
   // ---- Cambiar un ejercicio por otro del mismo patrón de movimiento
