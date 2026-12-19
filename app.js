@@ -3201,7 +3201,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     try { localStorage.setItem('jmfit-theme', t); } catch (e) { /* solo esta sesión */ }
     document.documentElement.dataset.theme = t;
     const m = document.querySelector('meta[name=theme-color]'), dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    if (m) m.content = dark ? '#0e0e10' : '#f5f6f8';
+    if (m) m.content = dark ? '#0c1014' : '#f5f6f8';
   }
   function themeModal() {
     const f = modal('Apariencia y avisos', `<p class="muted small">Solo cambia en este dispositivo.</p><div class="theme-set">${THEMES.map(([k, l]) => `<button type="button" class="btn ${getTheme() === k ? 'on' : ''}" data-th="${k}">${l}</button>`).join('')}</div>
