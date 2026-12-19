@@ -2375,10 +2375,10 @@ body.simple nav.bottom a, body.simple .tabbar a { font-size: 14px; }
 .rlist > li { display: block; }
 
 /* Entrenador en tema claro: activos en tinta oscura (como la tarjeta de hoy) y filas nuevas en gris neutro, sin tinte crema */
-.side nav a.on, .tabs a.on { background: var(--ink); color: #fff; }
-.tabs a.on { border-color: var(--ink); }
-.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-.chip.on .n, .chip.on small { color: rgba(255, 255, 255, .7); }
+.side nav a.on, .tabs a.on { background: var(--sel-bg); color: var(--sel-ink); }
+.tabs a.on { border-color: var(--sel-bg); }
+.chip.on { background: var(--sel-bg); color: var(--sel-ink); border-color: var(--sel-bg); font-weight: 700; }
+.chip.on .n, .chip.on small { color: var(--sel-ink); opacity: .75; }
 .act-i.new a { background: var(--card2); }
 
 /* Cliente en móvil: nombres largos y tarjetas siempre dentro de la pantalla */
@@ -2414,9 +2414,9 @@ body[data-role=client] .content { overscroll-behavior-y: contain; }
 .fh-regs h3 { margin: 0 0 10px; }
 
 /* Colores del estilo Foco por tema (claro / oscuro) */
-:root { --ink: #17171a; --ink-line: #17171a; --edge: #e6e6e9; }
-:root[data-theme="dark"] { --ink: #262a30; --ink-line: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .09); }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --ink: #262a30; --ink-line: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .09); } }
+:root { --ink: #17171a; --ink-line: #17171a; --edge: #e6e6e9; --sel-bg: var(--ink); --sel-ink: #fff; --sel-sub: var(--accent); }
+:root[data-theme="dark"] { --ink: #262a30; --ink-line: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .09); --sel-bg: var(--accent); --sel-ink: var(--accent-ink); --sel-sub: var(--accent-ink); }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --ink: #262a30; --ink-line: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .09); --sel-bg: var(--accent); --sel-ink: var(--accent-ink); --sel-sub: var(--accent-ink); } }
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .fh-ring, :root[data-theme="dark"] .fh-reg, :root[data-theme="dark"] .sm-card, :root[data-theme="dark"] .sm-link { box-shadow: none; }
 :root[data-theme="dark"] .fh-hero .k, :root[data-theme="dark"] .sm-big .k { color: var(--accent); }
 :root[data-theme="dark"] .fh-hero.done, :root[data-theme="dark"] .sm-big.done { background: #17402c; }
@@ -2449,8 +2449,8 @@ body[data-role=client] .content { overscroll-behavior-y: contain; }
 .wk-card .weekstrip button.did { background: color-mix(in srgb, var(--green) 14%, var(--card2)); }
 .wk-card .weekstrip button.did .ws-n { color: var(--green); }
 .wk-card .weekstrip button.today { box-shadow: inset 0 0 0 2px var(--accent); }
-.wk-card .weekstrip button.sel { background: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
-.wk-card .weekstrip button.sel small { color: var(--accent); } .wk-card .weekstrip button.sel .ws-n { color: #fff; }
+.wk-card .weekstrip button.sel { background: var(--sel-bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.wk-card .weekstrip button.sel small { color: var(--sel-sub); } .wk-card .weekstrip button.sel .ws-n { color: var(--sel-ink); }
 
 /* Inicio: registro de la semana y ventana diaria */
 .wr-card h3 { margin: 0; }
@@ -2558,3 +2558,13 @@ body.simple .sn .meal b { font-size: 22px; }
 .wr-dots button.s::after { content: ''; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--f, var(--accent)); }
 .wr-for { margin: 8px 2px 0; color: var(--muted); } .wr-for b { color: var(--text); }
 .fh-regs .wr-dots { margin-top: 10px; }
+
+/* Marcado bien visible en oscuro: lo elegido va en dorado (19/12) */
+:root[data-theme="dark"] .seg button.on, :root[data-theme="dark"] .wkchip.on, :root[data-theme="dark"] .wr-dots button.sel { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+:root[data-theme="dark"] .wr-dots button.sel small, :root[data-theme="dark"] .wkchip.on * { color: var(--accent-ink); }
+:root[data-theme="dark"] .wk-card .weekstrip button.sel.did .ws-n { color: var(--accent-ink); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .seg button.on, :root[data-theme="auto"] .wkchip.on, :root[data-theme="auto"] .wr-dots button.sel { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+  :root[data-theme="auto"] .wr-dots button.sel small, :root[data-theme="auto"] .wkchip.on * { color: var(--accent-ink); }
+  :root[data-theme="auto"] .wk-card .weekstrip button.sel.did .ws-n { color: var(--accent-ink); }
+}
