@@ -2568,3 +2568,9 @@ body.simple .sn .meal b { font-size: 22px; }
   :root[data-theme="auto"] .wr-dots button.sel small, :root[data-theme="auto"] .wkchip.on * { color: var(--accent-ink); }
   :root[data-theme="auto"] .wk-card .weekstrip button.sel.did .ws-n { color: var(--accent-ink); }
 }
+
+/* Check-in: medidas de la primera revisión del mes */
+.ck-month { border: 1.5px solid var(--accent); border-radius: 14px; padding: 12px 14px 10px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.ck-month legend { font-weight: 700; padding: 0 6px; }
+.ck-month-t { margin: 0 0 10px; }
+.ck-month details { margin-top: 8px; }

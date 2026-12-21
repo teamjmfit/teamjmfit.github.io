@@ -6041,6 +6041,11 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       if (q.type === 'number') return `<label>${esc(q.label)}<input name="${nm}" type="number" step="any" inputmode="decimal" placeholder="${h}"></label>`;
       if (q.type === 'long') return `<label>${esc(q.label)}<textarea name="${nm}" rows="3" placeholder="${h}"></textarea></label>`;
       return `<label>${esc(q.label)}<input name="${nm}" maxlength="500" placeholder="${h}"></label>`; };
+    // Primera revisión del mes: las medidas (cintura, cadera, muslo) salen abiertas y como «toca», no como opcionales
+    const ckDay = String(opts.edit && opts.edit.k ? opts.edit.k.date : today()).slice(0, 10);
+    const monthly = !opts.preview && c.id !== 'preview' && await DB.list('checkins', { eq: { client_id: c.id } })
+      .then(ls => !ls.some(x => (!opts.edit || x.id !== opts.edit.k.id) && String(x.date).slice(0, 7) === ckDay.slice(0, 7) && String(x.date).slice(0, 10) < ckDay))
+      .catch(() => false);
     const PART = {
       train_adh: () => scale('train_adh'),
       diet_adh: () => scale('diet_adh'),
@@ -6057,7 +6062,12 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
       pains: () => text('pains', 1, 'Si no tienes, déjalo en blanco · Dónde y desde cuándo'),
       misses: () => text('misses', 2, 'Si no, déjalo en blanco · Comidas, entrenos, descanso…'),
       notes: () => text('notes', 3),
-      medidas: () => on('medidas') ? `<details><summary>${lab('medidas')}</summary><div class="form-grid three">
+      medidas: () => monthly ? `<fieldset class="ck-month"><legend>📏 Medidas del mes <small>(cm)</small></legend>
+        <p class="small ck-month-t">Es tu <b>primera revisión del mes</b>: toca medirse <b>cintura, cadera y muslo</b>. Si hoy no puedes, envíalo igual y me las pasas cuando puedas.</p>
+        <div class="form-grid three">${[['waist', 'Cintura'], ['hip', 'Cadera'], ['thigh', 'Muslo']].map(([k, l]) => `<label>${l}<input name="${k}" type="number" step="0.1" inputmode="decimal"></label>`).join('')}</div>
+        <details><summary class="muted small">Más medidas (si quieres)</summary><div class="form-grid three">
+        ${[['chest', 'Pecho'], ['arm', 'Brazo'], ['calf', 'Gemelo'], ['neck', 'Cuello'], ['shoulders', 'Hombros']].map(([k, l]) => `<label>${l}<input name="${k}" type="number" step="0.1" inputmode="decimal"></label>`).join('')}
+        <label>% de grasa <small class="muted">si lo mides</small><input name="body_fat" type="number" step="0.1" min="2" max="70" inputmode="decimal"></label></div></details></fieldset>` : on('medidas') ? `<details><summary>${lab('medidas')}</summary><div class="form-grid three">
         ${[['waist', 'Cintura'], ['hip', 'Cadera'], ['chest', 'Pecho'], ['arm', 'Brazo'], ['thigh', 'Muslo'], ['calf', 'Gemelo'], ['neck', 'Cuello'], ['shoulders', 'Hombros']].map(([k, l]) => `<label>${l}<input name="${k}" type="number" step="0.1" inputmode="decimal"></label>`).join('')}
         <label>% de grasa <small class="muted">si lo mides</small><input name="body_fat" type="number" step="0.1" min="2" max="70" inputmode="decimal"></label></div></details>` : '',
       fotos: () => !on('fotos') ? '' : c.consent_photos === false ? '<p class="muted small">Has desactivado las fotos de progreso (engranaje ⚙️ de arriba → Ajustes).</p>' : `<fieldset class="ck-photos"><legend>${lab('fotos')} <small>${hint('fotos', 'con la misma luz y postura cada semana')}</small></legend>
