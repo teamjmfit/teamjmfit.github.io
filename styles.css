@@ -2574,3 +2574,12 @@ body.simple .sn .meal b { font-size: 22px; }
 .ck-month legend { font-weight: 700; padding: 0 6px; }
 .ck-month-t { margin: 0 0 10px; }
 .ck-month details { margin-top: 8px; }
+
+/* Progreso: medidas corporales (dentro de Métricas diarias en el entrenador) */
+.dm-meas { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dm-meas > h3 { font-size: 17px; }
+[data-meas] .kpis { margin: 10px 0 12px; }
+[data-meas] .kpi.ms-good span { color: var(--green); }
+[data-meas] .kpi.ms-bad span { color: var(--amber); }
+.ms-pick { margin: 4px 0 6px; }
+[data-meas] .table-wrap { margin-top: 10px; }
