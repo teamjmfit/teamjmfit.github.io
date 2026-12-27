@@ -3328,6 +3328,38 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     foldify(root, coach ? 'progc' : 'prog', coach ? ['Resumen', 'Métricas', 'Peso', 'Carga', 'Estrés y fatiga', 'Objetivos'] : ['Resumen', 'Métricas', 'Peso', 'Mis check-ins', 'Mis objetivos']);
     if (coach) await coachProgLayout(root);
   };
+  // Medidas corporales (perímetros de los check-ins): resumen, gráfica por medida y tabla
+  const MEAS = [['waist', 'Cintura'], ['hip', 'Cadera'], ['thigh', 'Muslo'], ['chest', 'Pecho'], ['arm', 'Brazo'], ['calf', 'Gemelo'], ['neck', 'Cuello'], ['shoulders', 'Hombros'], ['body_fat', '% grasa']];
+  const measRows = cks => cks.filter(k => MEAS.some(([m]) => k[m] != null)).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const cm1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  function measHtml(cks) {
+    const rows = measRows(cks);
+    if (!rows.length) return `<section class="card" data-meas><h3>Medidas corporales</h3><p class="muted small">Aún no hay perímetros: salen aquí cuando el cliente los apunta en un check-in (se le piden en la primera revisión de cada mes).</p></section>`;
+    const has = MEAS.filter(([m]) => rows.some(r => r[m] != null));
+    const sum = has.map(([m, l]) => {
+      const v = rows.filter(r => r[m] != null), a = v[0], z = v[v.length - 1], d = v.length > 1 ? z[m] - a[m] : null, u = m === 'body_fat' ? ' %' : ' cm';
+      const good = d == null || Math.abs(d) < 0.05 ? '' : (['waist', 'hip', 'body_fat'].includes(m) ? d < 0 : null);
+      return `<div class="kpi ${good === true ? 'ms-good' : good === false ? 'ms-bad' : ''}"><small>${l}</small><b>${cm1(z[m])}${u}</b><span>${d == null ? fmtDate(z.date) : (d > 0 ? '+' : d < 0 ? '−' : '') + cm1(Math.abs(d)) + u + ' desde ' + fmtDate(a.date)}</span></div>`;
+    }).join('');
+    const tbl = rows.slice(-10).reverse();
+    return `<section class="card" data-meas><h3>Medidas corporales <small class="muted">${rows.length} check-in${rows.length === 1 ? '' : 's'} con medidas</small></h3>
+      <div class="kpis small">${sum}</div>
+      ${rows.length > 1 ? `<div class="np-plans ms-pick">${has.map(([m, l], i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-ms="${m}">${l}</button>`).join('')}</div><div data-msc></div>` : ''}
+      <div class="table-wrap"><table><thead><tr><th>Fecha</th>${has.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>
+      ${tbl.map(r => `<tr><td>${fmtDate(r.date)}</td>${has.map(([m]) => `<td class="r">${r[m] != null ? cm1(r[m]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="muted small">En cm (el % de grasa, en %). Toca una medida para ver su evolución.</p></section>`;
+  }
+  function wireMeas(box, cks) {
+    const el = box.querySelector('[data-meas]'); if (!el || !el.querySelector('[data-msc]')) return;
+    const rows = measRows(cks);
+    const draw = m => {
+      const v = rows.filter(r => r[m] != null), l = (MEAS.find(x => x[0] === m) || [m, m])[1];
+      el.querySelector('[data-msc]').innerHTML = v.length > 1 ? multiChart(v.map(r => String(r.date).slice(0, 10)), [{ name: l, cls: 's1', vals: v.map(r => Number(r[m])) }], { label: l + ' (' + (m === 'body_fat' ? '%' : 'cm') + ')' }) : `<p class="muted small">${esc(l)}: solo hay una medida, la gráfica sale con la segunda.</p>`;
+      el.querySelectorAll('[data-ms]').forEach(b => b.classList.toggle('on', b.dataset.ms === m));
+    };
+    el.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => draw(b.dataset.ms));
+    const first = el.querySelector('[data-ms]'); if (first) draw(first.dataset.ms);
+  }
   async function tabProgress(c, box, asCoach, preview = false, only = '') {
     const see = k => asCoach || canSee(c, k);
     // gráficas (analitica.js, carga.js, objetivos.js) se cargan después de app.js: si se abre Progreso al arrancar, se esperan
@@ -3401,6 +3433,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
         <div class="kpi"><small>${goal != null ? 'Peso objetivo' : 'Desde el inicio'}</small><b>${goal != null ? fmtKg(goal) + ' kg' : first && last && first !== last ? sgn(last.avg - first.avg) + ' kg' : '–'}</b><span>${goal != null && left != null ? (Math.abs(left) <= 0.2 ? '¡Conseguido! 🎉' : `faltan ${fmtKg(Math.abs(left))} kg${etaW ? ` · ~${etaW} sem.` : ''}`) : first && last && first !== last ? 'en ' + (wrows.length - 1) + ' semanas' : '—'}</span></div>
         <div class="kpi"><small>Entrenos · check-ins</small><b>${done.length} · ${checkins.length}</b><span>${checkins[0] ? 'Último check-in ' + fmtDate(checkins[0].date) : '—'}</span></div>
       </div></section></div>
+      ${asCoach ? `<div data-po="medidas">${measHtml(checkins)}</div>` : ''}
       <div data-po="goals"><div data-goals></div></div>
       <div data-po="carga">${(() => { // un solo apartado: «Estrés y fatiga» con la carga semanal y el bienestar dentro
         const vz = VZ.map(v => v.html).join(''); if (!LP) return vz; if (!LP.inner || !vz) return vz + LP.html;
@@ -3428,6 +3461,7 @@ Cualquier duda, me escribes por aquí. ¡A por ello! 🔥`;
     if (only) { const keep = box.querySelector('[data-po="entrenos"]'); box.replaceChildren(keep); }
     else if (coachV) { const e0 = box.querySelector('[data-po="entrenos"]'); if (e0) e0.remove(); }
     const ckBtn = box.querySelector('[data-ck]'); if (ckBtn) ckBtn.onclick = () => ckStart(c, checkins);
+    wireMeas(box, checkins);
     const wcBox = box.querySelector('[data-wchart]');
     const drawW = () => {
       const from = wr === 'all' ? '' : addDays(today(), -Number(wr)), ps = wpts.filter(x => x.d >= from), use = ps.length > 1 ? ps : wpts.slice(-2);

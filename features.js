@@ -43,6 +43,9 @@
       // va como su propio apartado, justo después del resumen, para poder plegarlo (y moverlo en la vista del entrenador)
       var host = kpis.closest('[data-po]') || kpis, wrap = document.createElement('div'); wrap.setAttribute('data-po', 'metricas'); wrap.appendChild(card);
       host.parentNode.insertBefore(wrap, host.nextSibling);
+      // Medidas corporales (de app.js) dentro de Métricas diarias
+      var ms = document.querySelector('[data-po="medidas"] [data-meas]');
+      if (ms) { var old = ms.parentNode; ms.classList.remove('card', 'shut'); ms.classList.add('dm-meas'); var dh = ms.querySelector('.dragh'); if (dh) dh.remove(); card.appendChild(ms); if (old && !old.children.length) old.remove(); }
       if (window.JMProgExtra) window.JMProgExtra(wrap.parentNode);
     } finally { busy.p = false; }
   }
